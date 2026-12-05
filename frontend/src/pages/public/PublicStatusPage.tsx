@@ -8,6 +8,7 @@ import { keys } from '../../api/queries'
 import type { PageSnapshot } from '../../api/types'
 import { formatDateTime } from '../../lib/format'
 import { StatusPageView } from './StatusPageView'
+import { PoweredBy } from '../../components/BrandLogo'
 
 const DEFAULT_STATUS_SLUG: string = import.meta.env.VITE_DEFAULT_STATUS_SLUG || 'public'
 
@@ -101,9 +102,7 @@ function PublicFailure({ error, onRetry, retrying }: { error: unknown; onRetry: 
         )}
       </div>
       <p className="pub-footer">
-        <span className="pub-powered">
-          Powered by <b>Axolotl Status</b>
-        </span>
+        <PoweredBy />
       </p>
     </PublicFrame>
   )

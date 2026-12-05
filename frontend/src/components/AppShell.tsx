@@ -21,6 +21,7 @@ import { fetchers, keys } from '../api/queries'
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime, formatRelative } from '../lib/format'
 import { ROLE_LABEL } from '../lib/status'
+import { BrandLogo } from './BrandLogo'
 
 const TopbarContext = createContext<HTMLElement | null>(null)
 
@@ -102,9 +103,7 @@ function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="workspace">
-        <div className="workspace-logo" aria-hidden>
-          A
-        </div>
+        <BrandLogo className="workspace-logo" />
         <div>
           <div className="workspace-name">Axolotl Status</div>
           <div className="workspace-sub">监测与事故</div>

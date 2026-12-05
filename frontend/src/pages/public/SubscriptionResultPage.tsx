@@ -3,6 +3,7 @@ import { CheckCircle2, XCircle } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError } from '../../api/client'
+import { PoweredBy } from '../../components/BrandLogo'
 
 interface Props {
   kind: 'confirm' | 'unsubscribe'
@@ -75,9 +76,7 @@ export function SubscriptionResultPage({ kind }: Props) {
           )}
         </div>
         <p className="pub-footer">
-          <span className="pub-powered">
-            Powered by <b>Axolotl Status</b>
-          </span>
+          <PoweredBy />
         </p>
       </div>
     </div>

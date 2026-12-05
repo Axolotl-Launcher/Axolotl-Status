@@ -4,6 +4,7 @@ import type { ComponentStatus, ExternalDependency, PageSnapshot, SnapshotCompone
 import { useNow } from '../../components/TimeAgo'
 import { formatDateTime, formatRelative, parseDate } from '../../lib/format'
 import { componentStatusMeta, OVERALL_HEADLINE, STAGE } from '../../lib/status'
+import { BrandLogo, PoweredBy } from '../../components/BrandLogo'
 
 /**
  * Staleness is computed client-side: when nginx serves the snapshot file
@@ -92,9 +93,7 @@ export function StatusPageView({ snapshot, headerAction, notice }: StatusPageVie
     <div className="pub">
       <header className="pub-header">
         <div className="pub-brand">
-          <div className="pub-logo" aria-hidden>
-            {snapshot.page.name.slice(0, 1)}
-          </div>
+          <BrandLogo size={26} className="pub-logo" />
           <h1 className="pub-name">{snapshot.page.name}</h1>
         </div>
         {headerAction}
@@ -167,9 +166,7 @@ export function StatusPageView({ snapshot, headerAction, notice }: StatusPageVie
       <footer className="pub-footer">
         {snapshot.page.footer_text && <p>{snapshot.page.footer_text}</p>}
         <p>时区：{tz}</p>
-        <p className="pub-powered">
-          Powered by <b>Axolotl Status</b>
-        </p>
+        <PoweredBy />
       </footer>
     </div>
   )

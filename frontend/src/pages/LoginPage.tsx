@@ -4,6 +4,7 @@ import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Button } from '../components/Button'
 import { Field } from '../components/Field'
+import { BrandLogo } from '../components/BrandLogo'
 
 function safeNext(raw: string | null): string {
   // Only same-app paths; never an absolute URL from the query string.
@@ -41,9 +42,7 @@ export function LoginPage() {
     <div className="login-page">
       <form className="login-card card" onSubmit={submit}>
         <div className="row" style={{ gap: 10, marginBottom: 24 }}>
-          <div className="workspace-logo" aria-hidden>
-            A
-          </div>
+          <BrandLogo className="workspace-logo" />
           <div>
             <div className="workspace-name">Axolotl Status</div>
             <div className="workspace-sub">登录到监测与事故管理</div>

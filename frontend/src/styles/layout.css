@@ -24,17 +24,16 @@
   border-bottom: 1px solid var(--border);
 }
 
-.workspace-logo {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--brand);
-  color: #fff;
-  font-weight: 700;
-  font-size: 14px;
+.brand-logo {
+  display: block;
   flex: none;
+  object-fit: cover;
+  user-select: none;
+}
+
+.workspace-logo {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06);
 }
 
 .workspace-name {
