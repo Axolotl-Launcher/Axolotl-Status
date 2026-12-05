@@ -48,7 +48,16 @@ _ENV_ALLOWLIST = {
     "PYTHONUTF8",
 }
 
-RUNNER_SOURCE = """
+# Thread stacks are private writable mappings, so they count against the
+# RLIMIT_DATA memory cap: at glibc's default (ulimit -s, usually 8 MiB per
+# thread) a 256 MB cap fits only ~15 threads. 2 MiB is ample for Python code
+# (pure-Python recursion barely uses the C stack since 3.11).
+THREAD_STACK_BYTES = 2 * 1024 * 1024
+RUNNER_PRELUDE = f"import threading\nthreading.stack_size({THREAD_STACK_BYTES})\n"
+
+RUNNER_SOURCE = (
+    RUNNER_PRELUDE
+    + """
 import json
 import os
 import sys
@@ -76,6 +85,7 @@ def main():
 if __name__ == "__main__":
     main()
 """
+)
 
 
 def _data_dir() -> Path:

@@ -6,36 +6,35 @@ import sys
 
 import pytest
 
-from engine.python_runtime import _resource_limits
+from engine.python_runtime import RUNNER_PRELUDE, _resource_limits
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="rlimits are only applied on POSIX")
 
+# 40 threads alive at once (a ThreadPoolExecutor(32) plus a few), each touching
+# a little memory. With glibc's default 8 MiB stacks this exceeds the default
+# 256 MB cap deterministically; real memory use stays small.
 THREADS = """
-import concurrent.futures, ssl, threading
-# 16 threads alive at once, each allocating: glibc gives concurrent threads their
-# own malloc arena (a 64 MB address-space reservation each). Under an
-# address-space limit this fails deterministically; real memory use stays small.
-barrier = threading.Barrier(16, timeout=10)
+import threading
+barrier = threading.Barrier(40, timeout=10)
 def work():
     barrier.wait()
-    chunks = [bytearray(64 * 1024) for _ in range(8)]
+    chunks = [bytearray(64 * 1024) for _ in range(4)]
     barrier.wait()
-ts = [threading.Thread(target=work) for _ in range(16)]
+ts = [threading.Thread(target=work) for _ in range(40)]
 try:
     [t.start() for t in ts]
 except RuntimeError:
     barrier.abort()  # release threads that did start, then report the failure
     raise
 [t.join() for t in ts]
-with concurrent.futures.ThreadPoolExecutor(8) as pool:
-    list(pool.map(abs, range(64)))
 print("ok")
 """
 
 
 def run_limited(code: str, memory_mb: int = 256) -> subprocess.CompletedProcess:
+    # Same prelude and limits as the real runner.py.
     return subprocess.run(  # noqa: S603
-        [sys.executable, "-c", code],
+        [sys.executable, "-c", RUNNER_PRELUDE + code],
         preexec_fn=_resource_limits(30, memory_mb),
         capture_output=True,
         text=True,
@@ -43,9 +42,9 @@ def run_limited(code: str, memory_mb: int = 256) -> subprocess.CompletedProcess:
     )
 
 
-def test_scripts_can_start_threads_under_the_default_limits():
+def test_scripts_can_run_many_concurrent_threads_under_the_default_limits():
     result = run_limited(THREADS)
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 0, result.stderr[-2000:]
     assert result.stdout.strip() == "ok"
 
 
