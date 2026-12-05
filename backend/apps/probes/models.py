@@ -40,6 +40,9 @@ class Probe(models.Model):
     retry_only_on_status_code_failure = models.BooleanField(default=False)
     resend_interval = models.PositiveIntegerField(default=0)
     upside_down = models.BooleanField(default=False)
+    # Third-party dependency: its failures are shown as "not our fault" and never
+    # degrade component or overall status on status pages.
+    external = models.BooleanField(default=False)
 
     confirmation_k = models.PositiveIntegerField(default=2)
     confirmation_t = models.PositiveIntegerField(default=0)

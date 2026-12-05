@@ -22,6 +22,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from api.errors import InvalidState
 from apps.accounts.permissions import (
     AdminPermission,
     EditorPermission,
@@ -652,10 +653,15 @@ class EpisodeViewSet(viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(probe_id=int(probe_id))
 
         unconfirmed = _bool_param(self.request, "unconfirmed")
+        awaiting_triage = {
+            "state": EpisodeState.OPEN,
+            "human_confirmed_at__isnull": True,
+            "probe__external": False,
+        }
         if unconfirmed is True:
-            queryset = queryset.filter(state=EpisodeState.OPEN, human_confirmed_at__isnull=True)
+            queryset = queryset.filter(**awaiting_triage)
         elif unconfirmed is False:
-            queryset = queryset.exclude(state=EpisodeState.OPEN, human_confirmed_at__isnull=True)
+            queryset = queryset.exclude(**awaiting_triage)
 
         flapping = _bool_param(self.request, "flapping")
         if flapping is not None:
@@ -702,6 +708,8 @@ class EpisodeViewSet(viewsets.ReadOnlyModelViewSet):
         from apps.statuspage.models import Component
 
         episode = self.get_object()
+        if episode.probe.external:
+            raise InvalidState("External probes are not our incidents and cannot be escalated.")
         incident_id = request.data.get("incident_id")
         if incident_id:
             incident = get_object_or_404(Incident, pk=incident_id)
@@ -785,7 +793,9 @@ class StatusBarView(APIView):
         now = timezone.now()
         active = Probe.objects.filter(archived_at__isnull=True)
         counts = active.aggregate(
-            failing=Count("id", filter=Q(status=Status.DOWN)),
+            # External (third-party) failures are "not our fault": counted separately.
+            failing=Count("id", filter=Q(status=Status.DOWN, external=False)),
+            external_failing=Count("id", filter=Q(status=Status.DOWN, external=True)),
             pending=Count("id", filter=Q(status=Status.PENDING)),
             maintenance=Count("id", filter=Q(status=Status.MAINTENANCE)),
         )
@@ -794,6 +804,7 @@ class StatusBarView(APIView):
             state=EpisodeState.OPEN,
             human_confirmed_at__isnull=True,
             probe__archived_at__isnull=True,
+            probe__external=False,
         ).count()
         flapping = Episode.objects.filter(
             state=EpisodeState.OPEN,
@@ -844,8 +855,13 @@ class StatusBarView(APIView):
                     "error_class": episode.cause_error_class if episode else "none",
                     "since": episode.started_at if episode else probe.last_status_change_at,
                     "episode_id": episode.id if episode else None,
-                    "unconfirmed": (episode.human_confirmed_at is None if episode else False),
+                    "unconfirmed": (
+                        episode.human_confirmed_at is None and not probe.external
+                        if episode
+                        else False
+                    ),
                     "flapping": episode.flapping if episode else False,
+                    "external": probe.external,
                 }
             )
 
@@ -854,6 +870,7 @@ class StatusBarView(APIView):
                 "generated_at": now,
                 "stale": False,
                 "failing_probes": counts["failing"],
+                "external_failing_probes": counts["external_failing"],
                 "pending_probes": counts["pending"],
                 "unconfirmed_episodes": unconfirmed,
                 "open_incidents": open_incidents,

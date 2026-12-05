@@ -4099,6 +4099,9 @@ components:
         probe_name:
           type: string
           readOnly: true
+        probe_external:
+          type: boolean
+          readOnly: true
         state:
           allOf:
           - $ref: '#/components/schemas/StateEnum'
@@ -4176,6 +4179,7 @@ components:
       - id
       - maintenance_overlap_seconds
       - probe
+      - probe_external
       - probe_name
       - rule_version
       - start_heartbeat_id
@@ -5612,6 +5616,8 @@ components:
           minimum: 0
         upside_down:
           type: boolean
+        external:
+          type: boolean
         confirmation_k:
           type: integer
           maximum: 2147483647
@@ -5727,6 +5733,8 @@ components:
           maximum: 2147483647
           minimum: 0
         upside_down:
+          type: boolean
+        external:
           type: boolean
         confirmation_k:
           type: integer
@@ -5877,6 +5885,8 @@ components:
           maximum: 2147483647
           minimum: 0
         upside_down:
+          type: boolean
+        external:
           type: boolean
         confirmation_k:
           type: integer
@@ -6195,6 +6205,8 @@ components:
           type: boolean
         failing_probes:
           type: integer
+        external_failing_probes:
+          type: integer
         pending_probes:
           type: integer
         unconfirmed_episodes:
@@ -6217,6 +6229,7 @@ components:
             additionalProperties: {}
       required:
       - blind_probes
+      - external_failing_probes
       - failing_probes
       - flapping_episodes
       - generated_at

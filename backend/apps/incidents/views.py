@@ -10,6 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from api.errors import InvalidState
 from apps.accounts.permissions import (
     AdminPermission,
     EditorPermission,
@@ -156,8 +157,13 @@ class IncidentViewSet(viewsets.ModelViewSet):
 
         serializer = IncidentEpisodeWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        for episode_id in serializer.validated_data["episode_ids"]:
-            episode = get_object_or_404(Episode, pk=episode_id)
+        episodes = [
+            get_object_or_404(Episode.objects.select_related("probe"), pk=episode_id)
+            for episode_id in serializer.validated_data["episode_ids"]
+        ]
+        if any(episode.probe.external for episode in episodes):
+            raise InvalidState("Episodes of external probes cannot be linked to incidents.")
+        for episode in episodes:
             IncidentEpisode.objects.get_or_create(incident=incident, episode=episode)
             episode.incident = incident
             episode.save(update_fields=["incident", "updated_at"])

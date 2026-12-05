@@ -48,8 +48,11 @@ def derive_component_status(component: Component, now):
         return ComponentStatus.UNKNOWN, "system", None
 
     probe_ids = [probe.id for probe in probes]
+    # External (third-party) probes are "not our fault": their episodes never
+    # degrade the component. Blind spots and maintenance still consider them.
+    internal_ids = [probe.id for probe in probes if not probe.external]
     episode = (
-        Episode.objects.filter(probe_id__in=probe_ids, state=EpisodeState.OPEN)
+        Episode.objects.filter(probe_id__in=internal_ids, state=EpisodeState.OPEN)
         .order_by("-started_at")
         .first()
     )
@@ -99,8 +102,16 @@ def _floor(value: float) -> float:
     return math.floor(value * 1000) / 1000
 
 
+def _internal_probe_ids(component) -> list[int]:
+    return list(
+        component.probes.filter(archived_at__isnull=True, external=False).values_list(
+            "id", flat=True
+        )
+    )
+
+
 def component_availability(component, start, end) -> dict:
-    probe_ids = list(component.probes.filter(archived_at__isnull=True).values_list("id", flat=True))
+    probe_ids = _internal_probe_ids(component)
     if not probe_ids:
         return {"value": None, "display": "—"}
     entries = availability_for_probes(probe_ids, start, end)
@@ -117,7 +128,7 @@ def daily_bars(component, days: int = 90, now=None) -> list[dict]:
     start_day = end_day - timedelta(days=days - 1)
     start = datetime.combine(start_day, dt_time.min, tzinfo=UTC)
 
-    probe_ids = list(component.probes.filter(archived_at__isnull=True).values_list("id", flat=True))
+    probe_ids = _internal_probe_ids(component)
     # Days before a probe existed have no data rather than counting as uptime.
     created = dict(Probe.objects.filter(id__in=probe_ids).values_list("id", "created_at"))
     episodes = (
@@ -166,8 +177,7 @@ def daily_bars(component, days: int = 90, now=None) -> list[dict]:
                     continue
                 down += max(
                     0.0,
-                    _clipped_seconds(started_at, ended_at, observed_from, day_end)
-                    - (overlap or 0),
+                    _clipped_seconds(started_at, ended_at, observed_from, day_end) - (overlap or 0),
                 )
             blind = sum(
                 _clipped_seconds(started_at, ended_at, observed_from, day_end)
@@ -259,6 +269,66 @@ def _maintenances(component_probes, now) -> list[dict]:
     return items[:20]
 
 
+def external_dependency_status(probe) -> str:
+    """Public status of an external probe.
+
+    Third-party failures show as an outage as soon as the probe is DOWN: there
+    is nothing for us to confirm, and they never become our incidents.
+    """
+    status = ProbeStatus(probe.status)
+    if probe.paused or probe.last_heartbeat_at is None:
+        return ComponentStatus.UNKNOWN
+    if status == ProbeStatus.MAINTENANCE:
+        return ComponentStatus.UNDER_MAINTENANCE
+    if status == ProbeStatus.DOWN:
+        return ComponentStatus.MAJOR_OUTAGE
+    return ComponentStatus.OPERATIONAL
+
+
+def _external_dependencies(components) -> list[dict]:
+    by_probe: dict[int, dict] = {}
+    for component in components:
+        for probe in component.probes.all():
+            if not probe.external or probe.archived_at is not None:
+                continue
+            entry = by_probe.setdefault(probe.id, {"probe": probe, "components": []})
+            entry["components"].append(component.name)
+    if not by_probe:
+        return []
+
+    open_episodes = {
+        episode.probe_id: episode
+        for episode in Episode.objects.filter(
+            probe_id__in=list(by_probe), state=EpisodeState.OPEN
+        ).order_by("started_at")
+    }
+    blind = set(
+        BlindSpot.objects.filter(probe_id__in=list(by_probe), ended_at__isnull=True).values_list(
+            "probe_id", flat=True
+        )
+    )
+    payload = []
+    for probe_id, entry in by_probe.items():
+        probe = entry["probe"]
+        episode = open_episodes.get(probe_id)
+        status = ComponentStatus.UNKNOWN if probe_id in blind else external_dependency_status(probe)
+        since = None
+        if status == ComponentStatus.MAJOR_OUTAGE:
+            since = episode.started_at if episode is not None else probe.last_status_change_at
+        payload.append(
+            {
+                "id": probe.id,
+                "name": probe.name,
+                "status": status,
+                "not_our_fault": True,
+                "since": since.isoformat() if since else None,
+                "components": entry["components"],
+            }
+        )
+    payload.sort(key=lambda item: item["name"])
+    return payload
+
+
 def _node_payload(now) -> dict:
     node = (
         WorkerHeartbeat.objects.filter(node__startswith="probe_worker")
@@ -310,6 +380,17 @@ def build_page_payload(page: Page, now=None, revision: int = 0) -> dict:
         else ComponentStatus.UNKNOWN
     )
 
+    external = _external_dependencies(components)
+    down_dependencies = {
+        dependency["id"]
+        for dependency in external
+        if dependency["status"] == ComponentStatus.MAJOR_OUTAGE
+    }
+    for component, entry in zip(components, component_payload, strict=True):
+        entry["external_issue"] = any(
+            probe.id in down_dependencies for probe in component.probes.all()
+        )
+
     return {
         "page": {
             "slug": page.slug,
@@ -325,6 +406,7 @@ def build_page_payload(page: Page, now=None, revision: int = 0) -> dict:
         "overall_status": overall,
         "node": _node_payload(now),
         "components": component_payload,
+        "external_dependencies": external,
         "incidents": _public_incidents(now),
         "maintenances": _maintenances(all_probes, now),
     }

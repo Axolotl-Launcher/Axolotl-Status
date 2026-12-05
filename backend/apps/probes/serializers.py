@@ -78,7 +78,12 @@ class EpisodeBriefSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_unconfirmed(self, obj) -> bool:
-        return obj.state == EpisodeState.OPEN and obj.human_confirmed_at is None
+        # External (third-party) episodes need no triage, so they are never unconfirmed.
+        return (
+            obj.state == EpisodeState.OPEN
+            and obj.human_confirmed_at is None
+            and not obj.probe.external
+        )
 
 
 class ProbeSerializer(serializers.ModelSerializer):
@@ -116,6 +121,7 @@ class ProbeSerializer(serializers.ModelSerializer):
             "retry_only_on_status_code_failure",
             "resend_interval",
             "upside_down",
+            "external",
             "confirmation_k",
             "confirmation_t",
             "recovery_m",
@@ -277,6 +283,7 @@ class HeartbeatSerializer(serializers.Serializer):
 
 class EpisodeSerializer(serializers.ModelSerializer):
     probe_name = serializers.CharField(source="probe.name", read_only=True)
+    probe_external = serializers.BooleanField(source="probe.external", read_only=True)
     unconfirmed = serializers.SerializerMethodField()
     duration_seconds = serializers.SerializerMethodField()
     human_confirmed_by = serializers.SerializerMethodField()
@@ -287,6 +294,7 @@ class EpisodeSerializer(serializers.ModelSerializer):
             "id",
             "probe",
             "probe_name",
+            "probe_external",
             "state",
             "started_at",
             "state_changed_at",
@@ -307,7 +315,12 @@ class EpisodeSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_unconfirmed(self, obj) -> bool:
-        return obj.state == EpisodeState.OPEN and obj.human_confirmed_at is None
+        # External (third-party) episodes need no triage, so they are never unconfirmed.
+        return (
+            obj.state == EpisodeState.OPEN
+            and obj.human_confirmed_at is None
+            and not obj.probe.external
+        )
 
     def get_duration_seconds(self, obj) -> int:
         end = obj.ended_at or timezone.now()
@@ -413,6 +426,7 @@ class StatusCountsSerializer(serializers.Serializer):
     generated_at = serializers.DateTimeField()
     stale = serializers.BooleanField()
     failing_probes = serializers.IntegerField()
+    external_failing_probes = serializers.IntegerField()
     pending_probes = serializers.IntegerField()
     unconfirmed_episodes = serializers.IntegerField()
     open_incidents = serializers.IntegerField()

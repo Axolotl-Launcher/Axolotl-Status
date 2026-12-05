@@ -37,6 +37,9 @@ def _matches(condition: dict, episode) -> bool:
 
 def maybe_auto_escalate(probe, episode):
     """Create an incident when an enabled rule matches a freshly opened episode."""
+    if probe.external:
+        # Third-party outages are not our incidents; they surface as external dependencies.
+        return None
     if episode.incident_id:
         existing = Incident.objects.filter(pk=episode.incident_id).first()
         if existing is not None and existing.resolved_at is None:
