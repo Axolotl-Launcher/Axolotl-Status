@@ -37,6 +37,7 @@ cp .env.example .env          # then edit DATABASE_URL and secrets
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
 uv run python manage.py runserver
+uv run python manage.py probe_worker   # separate process: active probing + push watchdog
 ```
 
 The API contract is generated from the code and checked in at
@@ -56,6 +57,7 @@ make format       # ruff format + fix
 make test         # pytest
 make check        # django system checks (dev settings)
 make migrate      # apply migrations
+make worker       # run the probe worker
 ```
 
 ## Configuration

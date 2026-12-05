@@ -1,4 +1,4 @@
-.PHONY: setup lint format test check migrate run
+.PHONY: setup lint format test check migrate run worker
 
 setup:
 	cd backend && uv sync
@@ -20,3 +20,6 @@ migrate:
 
 run:
 	cd backend && uv run python manage.py runserver
+
+worker:
+	cd backend && uv run python manage.py probe_worker
