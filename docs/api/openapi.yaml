@@ -168,7 +168,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/v1/auth/tokens/:
+  /api/v1/auth/tokens:
     get:
       operationId: auth_tokens_list
       parameters:
@@ -222,7 +222,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APITokenIssued'
           description: ''
-  /api/v1/auth/tokens/{id}/:
+  /api/v1/auth/tokens/{id}:
     delete:
       operationId: auth_tokens_destroy
       parameters:
@@ -240,7 +240,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/v1/episodes/:
+  /api/v1/episodes:
     get:
       operationId: episodes_list
       parameters:
@@ -268,7 +268,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedEpisodeList'
           description: ''
-  /api/v1/episodes/{id}/:
+  /api/v1/episodes/{id}:
     get:
       operationId: episodes_retrieve
       parameters:
@@ -290,7 +290,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Episode'
           description: ''
-  /api/v1/episodes/{id}/confirm/:
+  /api/v1/episodes/{id}/confirm:
     post:
       operationId: episodes_confirm_create
       parameters:
@@ -327,7 +327,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
           description: ''
-  /api/v1/probes/:
+  /api/v1/probes:
     get:
       operationId: probes_list
       parameters:
@@ -381,7 +381,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Probe'
           description: ''
-  /api/v1/probes/{id}/:
+  /api/v1/probes/{id}:
     get:
       operationId: probes_retrieve
       parameters:
@@ -485,7 +485,7 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/v1/probes/{id}/certificates/:
+  /api/v1/probes/{id}/certificates:
     get:
       operationId: probes_certificates_retrieve
       parameters:
@@ -508,7 +508,7 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
-  /api/v1/probes/{id}/heartbeats/:
+  /api/v1/probes/{id}/heartbeats:
     get:
       operationId: probes_heartbeats_retrieve
       parameters:
@@ -530,7 +530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HeartbeatPage'
           description: ''
-  /api/v1/probes/{id}/pause/:
+  /api/v1/probes/{id}/pause:
     post:
       operationId: probes_pause_create
       parameters:
@@ -552,7 +552,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Probe'
           description: ''
-  /api/v1/probes/{id}/push-token/rotate/:
+  /api/v1/probes/{id}/push-token/rotate:
     post:
       operationId: probes_push_token_rotate_create
       parameters:
@@ -574,7 +574,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PushTokenRotated'
           description: ''
-  /api/v1/probes/{id}/resume/:
+  /api/v1/probes/{id}/resume:
     post:
       operationId: probes_resume_create
       parameters:
@@ -596,7 +596,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Probe'
           description: ''
-  /api/v1/probes/{id}/secrets/:
+  /api/v1/probes/{id}/secrets:
     get:
       operationId: probes_secrets_list
       parameters:
@@ -630,7 +630,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedProbeSecretList'
           description: ''
-  /api/v1/probes/{id}/secrets/{key}/:
+  /api/v1/probes/{id}/secrets/{key}:
     put:
       operationId: probes_secrets_update
       parameters:
@@ -704,7 +704,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/StatusCounts'
           description: ''
-  /api/v1/tags/:
+  /api/v1/tags:
     get:
       operationId: tags_list
       parameters:
@@ -758,7 +758,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tag'
           description: ''
-  /api/v1/tags/{id}/:
+  /api/v1/tags/{id}:
     get:
       operationId: tags_retrieve
       parameters:

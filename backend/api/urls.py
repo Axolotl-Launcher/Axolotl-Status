@@ -19,7 +19,7 @@ from apps.probes.views import (
     TagViewSet,
 )
 
-router = DefaultRouter()
+router = DefaultRouter(trailing_slash=False)
 router.register("probes", ProbeViewSet, basename="probe")
 router.register("episodes", EpisodeViewSet, basename="episode")
 router.register("tags", TagViewSet, basename="tag")
