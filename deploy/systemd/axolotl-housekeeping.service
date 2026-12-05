@@ -1,0 +1,28 @@
+[Unit]
+Description=Axolotl Status housekeeping (rollups, cleanup, snapshots)
+Documentation=file:///www/server/Axolotl-Status/docs/deployment-linux.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+PartOf=axolotl.target
+
+[Service]
+Type=simple
+User=axolotl
+Group=axolotl
+UMask=0022
+WorkingDirectory=/www/server/Axolotl-Status/backend
+EnvironmentFile=/etc/axolotl-status.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/www/server/Axolotl-Status/backend/.venv/bin/python manage.py housekeeping
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/axolotl
+LimitNOFILE=65535
+
+[Install]
+WantedBy=axolotl.target

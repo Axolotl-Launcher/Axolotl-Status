@@ -2,8 +2,9 @@
 
 Internal, self-hosted monitoring, status page and incident management service.
 
-The backend is Django + Django REST Framework. The frontend is developed by a
-separate team and consumes the versioned REST API under `/api/v1`.
+The backend is Django + Django REST Framework. The frontend (`frontend/`) is a
+React + TypeScript SPA that consumes the versioned REST API under `/api/v1` and
+renders the public status pages.
 
 ## Requirements
 
@@ -24,6 +25,7 @@ separate team and consumes the versioned REST API under `/api/v1`.
 │   ├── config/              Settings (base/dev/prod), URLs, WSGI/ASGI
 │   ├── engine/              Probe engine (state machine, scheduling, executors)
 │   └── tests/
+├── frontend/                React SPA and public status page (see frontend/README.md)
 ├── docs/api/openapi.yaml    Generated API contract (checked in)
 └── .agents/                 Local agent scratch space (git-ignored)
 ```
@@ -82,12 +84,18 @@ docker compose exec web python manage.py createsuperuser
 All settings are environment variables. See `backend/.env.example` for the full
 list. Production settings refuse to start when required secrets are missing.
 
-## Frontend handoff
+## Frontend
 
-The SPA and the public status page are implemented by a separate team. Start
-with [docs/frontend-handoff.md](docs/frontend-handoff.md); the machine-readable
-contract is [docs/api/openapi.yaml](docs/api/openapi.yaml). The visual direction
-is to mirror incident.io's product UI.
+The SPA and the public status page live in `frontend/`; see
+[frontend/README.md](frontend/README.md). The handoff notes are in
+[docs/frontend-handoff.md](docs/frontend-handoff.md) and the machine-readable
+contract is [docs/api/openapi.yaml](docs/api/openapi.yaml).
+
+```bash
+cd frontend
+npm install
+npm run dev       # http://localhost:5173, proxies /api to 127.0.0.1:8000
+```
 
 ## Security notes
 

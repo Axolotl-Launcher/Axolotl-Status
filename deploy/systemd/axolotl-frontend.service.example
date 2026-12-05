@@ -1,0 +1,34 @@
+# Optional: only needed when the frontend ships a Node server (SSR).
+# Static SPA builds are served directly by nginx and do not need this unit.
+[Unit]
+Description=Axolotl Status frontend (Node)
+Documentation=file:///www/server/Axolotl-Status/docs/deployment-linux.md
+After=network-online.target
+Wants=network-online.target
+PartOf=axolotl.target
+
+[Service]
+Type=simple
+User=axolotl
+Group=axolotl
+UMask=0022
+WorkingDirectory=/www/server/Axolotl-Status/frontend
+EnvironmentFile=/etc/axolotl-status.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3001
+# Adjust to the real build output, for example:
+#   Nuxt 3:  /usr/bin/node .output/server/index.mjs
+#   Next.js: /usr/bin/node node_modules/next/dist/bin/next start -p 3001
+ExecStart=/usr/bin/node .output/server/index.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/axolotl
+LimitNOFILE=65535
+
+[Install]
+WantedBy=axolotl.target

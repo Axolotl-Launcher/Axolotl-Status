@@ -1,0 +1,8 @@
+[Unit]
+Description=Axolotl Status
+Documentation=file:///www/server/Axolotl-Status/docs/deployment-linux.md
+Wants=axolotl-web.service axolotl-worker.service axolotl-housekeeping.service
+After=network-online.target postgresql.service
+
+[Install]
+WantedBy=multi-user.target

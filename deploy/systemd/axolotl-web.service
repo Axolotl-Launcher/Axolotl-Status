@@ -1,0 +1,28 @@
+[Unit]
+Description=Axolotl Status API (Django + gunicorn)
+Documentation=file:///www/server/Axolotl-Status/docs/deployment-linux.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+PartOf=axolotl.target
+
+[Service]
+Type=simple
+User=axolotl
+Group=axolotl
+UMask=0022
+WorkingDirectory=/www/server/Axolotl-Status/backend
+EnvironmentFile=/etc/axolotl-status.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/www/server/Axolotl-Status/backend/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --timeout 60 --access-logfile - --error-logfile -
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/axolotl
+LimitNOFILE=65535
+
+[Install]
+WantedBy=axolotl.target
