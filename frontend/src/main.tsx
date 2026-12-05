@@ -10,6 +10,7 @@ import './styles/components.css'
 import './styles/layout.css'
 import './styles/pages.css'
 import './styles/probes.css'
+import './styles/incidents.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {
