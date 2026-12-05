@@ -136,15 +136,27 @@ def ensure_venv(version: ScriptVersion, timeout: int) -> Path:
 
 
 def _resource_limits(cpu_seconds: int, memory_mb: int):
+    """rlimits applied in the script process before exec (POSIX only).
+
+    Memory uses RLIMIT_DATA (heap and private writable mappings), not
+    RLIMIT_AS: address-space limits also count reserved-but-unused ranges such
+    as thread stacks and glibc malloc arenas, so a 256 MB AS limit already made
+    ``threading.Thread.start()`` fail with "can't start new thread".
+
+    There is deliberately no RLIMIT_NPROC: Linux counts every process and
+    thread of the *user*, so it is exhausted by the worker and web services
+    running as the same account. Process counts are capped per service by
+    systemd ``TasksMax=`` on the worker unit instead.
+    """
+
     def apply():
         import resource
 
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))
         if memory_mb:
             limit = memory_mb * 1024 * 1024
-            resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+            resource.setrlimit(resource.RLIMIT_DATA, (limit, limit))
         resource.setrlimit(resource.RLIMIT_FSIZE, (_MAX_ARTIFACT_BYTES, _MAX_ARTIFACT_BYTES))
-        resource.setrlimit(resource.RLIMIT_NPROC, (64, 64))
 
     return apply
 

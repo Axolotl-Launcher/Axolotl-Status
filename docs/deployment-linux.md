@@ -422,6 +422,13 @@ npm ci
 VITE_DEFAULT_STATUS_SLUG=public npm run build
 sudo chown -R axolotl-status:axolotl-status node_modules dist
 
+# Unit files are copies; refresh them so changes in deploy/systemd/ take effect.
+sudo cp /www/server/Axolotl-Status/deploy/systemd/axolotl-web.service \
+        /www/server/Axolotl-Status/deploy/systemd/axolotl-worker.service \
+        /www/server/Axolotl-Status/deploy/systemd/axolotl-housekeeping.service \
+        /www/server/Axolotl-Status/deploy/systemd/axolotl-status.target \
+        /etc/systemd/system/
+sudo systemctl daemon-reload
 sudo systemctl restart axolotl-web axolotl-worker axolotl-housekeeping
 sudo systemctl status axolotl-status.target --no-pager
 ```

@@ -23,6 +23,10 @@ ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=/var/lib/axolotl-status
 LimitNOFILE=65535
+# Caps processes/threads of the worker and every probe script it spawns
+# (fork-bomb guard). Per-user RLIMIT_NPROC is not used: it also counts the
+# web and housekeeping services running as the same account.
+TasksMax=1024
 
 [Install]
 WantedBy=axolotl-status.target
