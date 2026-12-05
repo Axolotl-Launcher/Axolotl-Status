@@ -68,7 +68,7 @@ def test_external_outage_does_not_degrade_component_or_overall(page_with_externa
     assert entry["external_issue"] is True
 
     [dependency] = payload["external_dependencies"]
-    assert dependency["name"] == "cdn"
+    assert (dependency["kind"], dependency["name"]) == ("probe", "cdn")
     assert dependency["status"] == "major_outage"
     assert dependency["not_our_fault"] is True
     assert dependency["components"] == ["Website"]
@@ -130,13 +130,60 @@ def test_days_before_monitoring_have_no_data(page_with_external):
     assert all(bar["availability"]["value"] == 1.0 for bar in bars[2:])
 
 
-def test_component_with_only_external_probes_has_no_uptime():
+def test_component_made_only_of_external_probes_is_listed_once_as_a_dependency():
     page = Page.objects.create(slug="only-ext", name="Only", visibility=Visibility.PUBLIC)
-    component = Component.objects.create(page=page, name="CDN", show_uptime=True)
-    component.probes.add(make_probe("edge", external=True))
+    ours = Component.objects.create(page=page, name="Website", order=0)
+    ours.probes.add(make_probe("site"))
+    login = Component.objects.create(page=page, name="Minecraft login", order=1, show_uptime=True)
+    login.probes.add(make_probe("mojang-auth", external=True))
+    now = timezone.now().replace(microsecond=0)
+    open_episode(login.probes.get(), now)
 
-    entry = build_page_payload(page)["components"][0]
-    assert entry["uptime_90d"] == {"value": None, "display": "—"}
+    payload = build_page_payload(page, now)
+
+    # Not duplicated under system status, and it does not drag the page down.
+    assert [entry["name"] for entry in payload["components"]] == ["Website"]
+    assert payload["overall_status"] == "operational"
+    [dependency] = payload["external_dependencies"]
+    assert dependency["kind"] == "component"
+    assert dependency["name"] == "Minecraft login"
+    assert dependency["status"] == "major_outage"
+    assert dependency["since"] == now.isoformat()
+    # It affects no *other* component, so it does not list itself.
+    assert dependency["components"] == []
+
+
+def test_external_probe_shared_with_a_mixed_component_is_listed_once():
+    page = Page.objects.create(slug="shared", name="Shared", visibility=Visibility.PUBLIC)
+    cdn = make_probe("cdn-edge", external=True)
+    dependency_component = Component.objects.create(page=page, name="CDN", order=0)
+    dependency_component.probes.add(cdn)
+    website = Component.objects.create(page=page, name="Website", order=1)
+    website.probes.add(make_probe("origin"), cdn)
+    open_episode(cdn, timezone.now())
+
+    payload = build_page_payload(page)
+
+    [dependency] = payload["external_dependencies"]
+    assert (dependency["kind"], dependency["name"]) == ("component", "CDN")
+    assert dependency["components"] == ["Website"]
+    [entry] = payload["components"]
+    assert (entry["name"], entry["status"], entry["external_issue"]) == (
+        "Website",
+        "operational",
+        True,
+    )
+
+
+def test_manual_status_on_an_external_only_component_is_kept():
+    page = Page.objects.create(slug="manual-ext", name="Manual", visibility=Visibility.PUBLIC)
+    component = Component.objects.create(
+        page=page, name="Payments", manual_override=True, manual_status="degraded_performance"
+    )
+    component.probes.add(make_probe("psp", external=True))
+
+    [dependency] = build_page_payload(page)["external_dependencies"]
+    assert dependency["status"] == "degraded_performance"
 
 
 def test_status_bar_counts_external_failures_separately():

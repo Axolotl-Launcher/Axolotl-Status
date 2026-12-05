@@ -314,7 +314,7 @@ function ExternalCard({ dependencies, timeZone }: { dependencies: ExternalDepend
         const tone = TONE[dep.status] ?? 'unknown'
         const label = tone === 'down' ? '中断' : componentStatusMeta(dep.status).label
         return (
-          <div key={dep.id} className="pub-row">
+          <div key={`${dep.kind ?? 'probe'}-${dep.id}`} className="pub-row">
             <div className="pub-row-head">
               <StatusGlyph status={dep.status} />
               <h3 className="pub-row-name">{dep.name}</h3>

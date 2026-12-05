@@ -281,8 +281,12 @@ export interface SnapshotComponent {
 /**
  * Third-party dependency: shown separately, never degrades overall status.
  * Failures show as an outage immediately (no confirmation) and never become incidents.
+ * `kind: 'component'` is a component made only of external probes (it is not listed
+ * under components); `kind: 'probe'` is an external probe inside a mixed component.
+ * `components` lists the *other* components it may affect.
  */
 export interface ExternalDependency {
+  kind?: 'component' | 'probe'
   id: number
   name: string
   status: ComponentStatus

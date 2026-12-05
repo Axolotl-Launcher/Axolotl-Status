@@ -285,47 +285,85 @@ def external_dependency_status(probe) -> str:
     return ComponentStatus.OPERATIONAL
 
 
-def _external_dependencies(components) -> list[dict]:
-    by_probe: dict[int, dict] = {}
-    for component in components:
-        for probe in component.probes.all():
-            if not probe.external or probe.archived_at is not None:
-                continue
-            entry = by_probe.setdefault(probe.id, {"probe": probe, "components": []})
-            entry["components"].append(component.name)
-    if not by_probe:
-        return []
-
+def _external_probe_states(probes) -> dict[int, tuple[str, datetime | None]]:
+    """``{probe_id: (public status, outage start)}`` for external probes."""
+    probes = list(probes)
+    if not probes:
+        return {}
+    ids = [probe.id for probe in probes]
     open_episodes = {
         episode.probe_id: episode
-        for episode in Episode.objects.filter(
-            probe_id__in=list(by_probe), state=EpisodeState.OPEN
-        ).order_by("started_at")
+        for episode in Episode.objects.filter(probe_id__in=ids, state=EpisodeState.OPEN).order_by(
+            "started_at"
+        )
     }
     blind = set(
-        BlindSpot.objects.filter(probe_id__in=list(by_probe), ended_at__isnull=True).values_list(
+        BlindSpot.objects.filter(probe_id__in=ids, ended_at__isnull=True).values_list(
             "probe_id", flat=True
         )
     )
-    payload = []
-    for probe_id, entry in by_probe.items():
-        probe = entry["probe"]
-        episode = open_episodes.get(probe_id)
-        status = ComponentStatus.UNKNOWN if probe_id in blind else external_dependency_status(probe)
+    states = {}
+    for probe in probes:
+        status = ComponentStatus.UNKNOWN if probe.id in blind else external_dependency_status(probe)
         since = None
         if status == ComponentStatus.MAJOR_OUTAGE:
+            episode = open_episodes.get(probe.id)
             since = episode.started_at if episode is not None else probe.last_status_change_at
-        payload.append(
-            {
-                "id": probe.id,
-                "name": probe.name,
-                "status": status,
-                "not_our_fault": True,
-                "since": since.isoformat() if since else None,
-                "components": entry["components"],
-            }
-        )
-    payload.sort(key=lambda item: item["name"])
+        states[probe.id] = (status, since)
+    return states
+
+
+def _external_dependencies(components, active, external_only, derived, states) -> list[dict]:
+    """Third-party dependencies shown separately from our own components.
+
+    A component made only of external probes *is* a dependency: it is listed
+    here under its own name instead of under system status. External probes
+    inside mixed components are listed individually. ``components`` on each
+    entry names the mixed components it may affect.
+    """
+    mixed_by_probe: dict[int, list[str]] = {}
+    for component in components:
+        if component.id in external_only:
+            continue
+        for probe in active[component.id]:
+            if probe.external:
+                mixed_by_probe.setdefault(probe.id, []).append(component.name)
+
+    def entry(kind, item_id, name, status, since, probe_ids):
+        affects = sorted({name for pid in probe_ids for name in mixed_by_probe.get(pid, [])})
+        return {
+            "kind": kind,
+            "id": item_id,
+            "name": name,
+            "status": status,
+            "not_our_fault": True,
+            "since": since.isoformat() if since else None,
+            "components": affects,
+        }
+
+    payload = []
+    claimed: set[int] = set()
+    for component in components:
+        if component.id not in external_only:
+            continue
+        probe_ids = [probe.id for probe in active[component.id]]
+        status, source = derived[component.id]
+        if source not in {"manual", "incident"}:
+            status = worst_status([states[pid][0] for pid in probe_ids])
+        starts = [states[pid][1] for pid in probe_ids if states[pid][1] is not None]
+        since = min(starts) if status == ComponentStatus.MAJOR_OUTAGE and starts else None
+        payload.append(entry("component", component.id, component.name, status, since, probe_ids))
+        claimed.update(probe_ids)
+
+    standalone = {
+        probe.id: probe
+        for component in components
+        for probe in active[component.id]
+        if probe.external and probe.id not in claimed
+    }
+    for probe in sorted(standalone.values(), key=lambda item: item.name):
+        status, since = states[probe.id]
+        payload.append(entry("probe", probe.id, probe.name, status, since, [probe.id]))
     return payload
 
 
@@ -347,10 +385,30 @@ def _node_payload(now) -> dict:
 def build_page_payload(page: Page, now=None, revision: int = 0) -> dict:
     now = now or timezone.now()
     components = list(page.components.select_related("group").prefetch_related("probes"))
+    active = {
+        component.id: [probe for probe in component.probes.all() if probe.archived_at is None]
+        for component in components
+    }
+    # Components made only of third-party probes are dependencies, not our systems.
+    external_only = {
+        component.id
+        for component in components
+        if active[component.id] and all(probe.external for probe in active[component.id])
+    }
+    states = _external_probe_states(
+        {
+            probe.id: probe for probes in active.values() for probe in probes if probe.external
+        }.values()
+    )
     all_probes = []
     component_payload = []
+    derived: dict[int, tuple[str, str]] = {}
     for component in components:
-        status, _source, _episode_id = derive_component_status(component, now)
+        status, source, _episode_id = derive_component_status(component, now)
+        derived[component.id] = (status, source)
+        all_probes.extend(active[component.id])
+        if component.id in external_only:
+            continue
         pending_anomaly = status == ComponentStatus.UNCONFIRMED
         public_status = status
         if status == ComponentStatus.UNCONFIRMED and not page.show_unconfirmed:
@@ -371,8 +429,11 @@ def build_page_payload(page: Page, now=None, revision: int = 0) -> dict:
         }
         if status == ComponentStatus.UNKNOWN:
             entry["unknown_reason"] = "probe_blind_spot"
+        entry["external_issue"] = any(
+            probe.external and states[probe.id][0] == ComponentStatus.MAJOR_OUTAGE
+            for probe in active[component.id]
+        )
         component_payload.append(entry)
-        all_probes.extend(component.probes.filter(archived_at__isnull=True))
 
     overall = (
         worst_status([ComponentStatus(entry["status"]) for entry in component_payload])
@@ -380,16 +441,7 @@ def build_page_payload(page: Page, now=None, revision: int = 0) -> dict:
         else ComponentStatus.UNKNOWN
     )
 
-    external = _external_dependencies(components)
-    down_dependencies = {
-        dependency["id"]
-        for dependency in external
-        if dependency["status"] == ComponentStatus.MAJOR_OUTAGE
-    }
-    for component, entry in zip(components, component_payload, strict=True):
-        entry["external_issue"] = any(
-            probe.id in down_dependencies for probe in component.probes.all()
-        )
+    external = _external_dependencies(components, active, external_only, derived, states)
 
     return {
         "page": {
