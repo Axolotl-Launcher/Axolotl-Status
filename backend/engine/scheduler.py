@@ -23,7 +23,7 @@ from engine.state_machine import BeatOutcome
 
 logger = logging.getLogger(__name__)
 
-EXCLUDED_TYPES = {ProbeType.PUSH, ProbeType.MANUAL}
+EXCLUDED_TYPES = {ProbeType.PUSH, ProbeType.MANUAL, ProbeType.GROUP}
 
 
 @dataclass

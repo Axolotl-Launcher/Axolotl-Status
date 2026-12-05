@@ -18,6 +18,13 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import EditorPermission, ViewerPermission
 from apps.heartbeats.models import Heartbeat
+from engine.availability import (
+    availability_for_probes,
+    heartbeat_availability,
+    latency_series,
+    resolve_window,
+)
+from engine.manual import set_manual_status
 from engine.persist import record_beat
 from engine.state_machine import BeatOutcome
 
@@ -29,6 +36,7 @@ from .serializers import (
     HealthResponseSerializer,
     HeartbeatPageSerializer,
     HeartbeatSerializer,
+    ManualStatusSerializer,
     ProbeSecretSerializer,
     ProbeSecretWriteSerializer,
     ProbeSerializer,
@@ -86,7 +94,15 @@ class ProbeViewSet(viewsets.ModelViewSet):
     serializer_class = ProbeSerializer
     lookup_value_regex = r"\d+"
 
-    _READ_ACTIONS = {"list", "retrieve", "heartbeats", "secrets", "certificates"}
+    _READ_ACTIONS = {
+        "list",
+        "retrieve",
+        "heartbeats",
+        "secrets",
+        "certificates",
+        "availability",
+        "latency",
+    }
 
     def get_permissions(self):
         if self.action in self._READ_ACTIONS:
@@ -142,6 +158,28 @@ class ProbeViewSet(viewsets.ModelViewSet):
         probe = serializer.save(created_by=self.request.user)
         if probe.type == ProbeType.PUSH and not probe.push_token_hash:
             self._issue_push_token(probe)
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        if page is None:
+            return super().list(request, *args, **kwargs)
+        now = timezone.now()
+        context = self.get_serializer_context()
+        context["availability"] = availability_for_probes(
+            [probe.id for probe in page], now - timedelta(hours=24), now
+        )
+        serializer = self.get_serializer(page, many=True, context=context)
+        return self.get_paginated_response(serializer.data)
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        now = timezone.now()
+        context = self.get_serializer_context()
+        context["availability"] = availability_for_probes(
+            [instance.id], now - timedelta(hours=24), now
+        )
+        return Response(self.get_serializer(instance, context=context).data)
 
     def perform_update(self, serializer):
         probe = serializer.save()
@@ -230,6 +268,65 @@ class ProbeViewSet(viewsets.ModelViewSet):
         return paginator.get_paginated_response(serializer.data)
 
     @extend_schema(responses=ProbeSecretSerializer(many=True))
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @action(detail=True, methods=["get"])
+    def availability(self, request, pk=None):
+        probe = self.get_object()
+        window = request.query_params.get("window", "24h")
+        try:
+            start, end = resolve_window(window)
+        except ValueError as exc:
+            raise ValidationError({"window": [str(exc)]}) from exc
+        return Response(
+            {
+                "window": window,
+                "from": start,
+                "to": end,
+                "episode_duration": availability_for_probes([probe.id], start, end)[probe.id],
+                "heartbeat_count": heartbeat_availability(probe.id, start, end),
+            }
+        )
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @action(detail=True, methods=["get"])
+    def latency(self, request, pk=None):
+        probe = self.get_object()
+        granularity = request.query_params.get("granularity", "hour")
+        if granularity not in {"minute", "hour", "day"}:
+            raise ValidationError({"granularity": ["Must be one of minute, hour or day."]})
+        now = timezone.now()
+        start = _datetime_param(request, "from") or now - timedelta(hours=24)
+        end = _datetime_param(request, "to") or now
+        return Response(
+            {
+                "granularity": granularity,
+                "from": start,
+                "to": end,
+                "buckets": latency_series(probe.id, granularity, start, end),
+            }
+        )
+
+    @extend_schema(request=ManualStatusSerializer, responses=ProbeSerializer)
+    @action(detail=True, methods=["post"], url_path="manual-status")
+    def manual_status(self, request, pk=None):
+        probe = self.get_object()
+        if probe.type != ProbeType.MANUAL:
+            raise ValidationError({"type": ["Only manual probes accept a manual status."]})
+        serializer = ManualStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        status_map = {
+            "up": Status.UP,
+            "down": Status.DOWN,
+            "pending": Status.PENDING,
+        }
+        set_manual_status(
+            probe.id,
+            status_map[serializer.validated_data["status"]],
+            serializer.validated_data.get("note", ""),
+        )
+        probe.refresh_from_db()
+        return Response(self.get_serializer(probe).data)
+
     @action(detail=True, methods=["get"])
     def secrets(self, request, pk=None):
         probe = self.get_object()

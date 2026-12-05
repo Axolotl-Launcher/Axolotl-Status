@@ -17,6 +17,7 @@ class ProbeType(models.TextChoices):
     REDIS = "redis", "redis"
     PYTHON = "python", "python"
     MANUAL = "manual", "manual"
+    GROUP = "group", "group"
 
 
 class Status(models.IntegerChoices):

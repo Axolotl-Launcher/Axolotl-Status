@@ -94,6 +94,10 @@ class ProbeSerializer(serializers.ModelSerializer):
     runtime = serializers.SerializerMethodField()
     open_episode = serializers.SerializerMethodField()
     push_token = serializers.SerializerMethodField()
+    availability = serializers.SerializerMethodField()
+    parent = serializers.PrimaryKeyRelatedField(
+        queryset=Probe.objects.all(), required=False, allow_null=True
+    )
 
     class Meta:
         model = Probe
@@ -124,8 +128,10 @@ class ProbeSerializer(serializers.ModelSerializer):
             "status_code",
             "runtime",
             "open_episode",
+            "availability",
             "tags",
             "tag_ids",
+            "parent",
             "current_script_version",
             "push_token_prefix",
             "push_token",
@@ -169,6 +175,21 @@ class ProbeSerializer(serializers.ModelSerializer):
 
     def get_push_token(self, obj) -> str | None:
         return getattr(obj, "_plaintext_push_token", None)
+
+    def get_availability(self, obj) -> dict | None:
+        item = (self.context.get("availability") or {}).get(obj.id)
+        if item is None:
+            return None
+        return {**item, "window": "24h"}
+
+    def validate_parent(self, value):
+        if value is None:
+            return value
+        if value.type != ProbeType.GROUP:
+            raise serializers.ValidationError("parent must reference a group probe.")
+        if self.instance is not None and value.pk == self.instance.pk:
+            raise serializers.ValidationError("A probe cannot be its own parent.")
+        return value
 
     def update(self, instance, validated_data):
         # Episodes record the rule version so historical availability stays
@@ -336,6 +357,11 @@ class PushTokenRotatedSerializer(serializers.Serializer):
     push_token = serializers.CharField()
     push_token_prefix = serializers.CharField()
     rotated_at = serializers.DateTimeField()
+
+
+class ManualStatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=["up", "down", "pending"])
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
 
 
 class StatusCountsSerializer(serializers.Serializer):

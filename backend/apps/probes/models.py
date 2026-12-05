@@ -75,6 +75,13 @@ class Probe(models.Model):
     push_token_rotated_at = models.DateTimeField(null=True, blank=True)
 
     probe_node = models.CharField(max_length=64, default="local")
+    parent = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="children",
+    )
 
     tags = models.ManyToManyField(Tag, related_name="probes", blank=True)
     created_by = models.ForeignKey(

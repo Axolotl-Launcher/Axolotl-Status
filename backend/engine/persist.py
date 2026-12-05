@@ -178,6 +178,10 @@ def _record_beat(
                 )
 
         _update_probe(probe, transition, outcome.checked_at)
+        if probe.parent_id:
+            from engine.groups import refresh_ancestors
+
+            refresh_ancestors(probe.id)
 
     return heartbeat
 
