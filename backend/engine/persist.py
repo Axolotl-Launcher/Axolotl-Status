@@ -150,12 +150,31 @@ def _record_beat(
         )
 
         target_episode = open_episode
+        notification_events: list[dict] = []
         for effect in transition.effects:
             if isinstance(effect, OpenEpisode):
                 target_episode = _open_episode(probe, effect, outcome, heartbeat)
+                notification_events.append(
+                    {
+                        "type": "episode.opened",
+                        "episode_id": target_episode.id,
+                        "occurred_at": outcome.checked_at,
+                        "cause": effect.cause_error_class,
+                        "flapping": target_episode.flapping,
+                    }
+                )
             elif isinstance(effect, CloseEpisode):
                 if target_episode is not None:
                     _close_episode(target_episode, effect, heartbeat)
+                    notification_events.append(
+                        {
+                            "type": "episode.closed",
+                            "episode_id": target_episode.id,
+                            "occurred_at": effect.ended_at,
+                            "cause": target_episode.cause_error_class,
+                            "flapping": target_episode.flapping,
+                        }
+                    )
             elif isinstance(effect, RecordFlip):
                 StateFlip.objects.create(
                     probe=probe,
@@ -165,6 +184,7 @@ def _record_beat(
                     to_status=int(effect.to_status),
                 )
             elif isinstance(effect, MarkFlapping) and target_episode is not None:
+                became_flapping = not target_episode.flapping
                 target_episode.flapping = True
                 target_episode.flap_count = effect.flap_count
                 target_episode.flap_window_seconds = effect.window_seconds
@@ -176,8 +196,35 @@ def _record_beat(
                         "updated_at",
                     ]
                 )
+                if became_flapping:
+                    notification_events.append(
+                        {
+                            "type": "episode.flapping",
+                            "episode_id": target_episode.id,
+                            "occurred_at": outcome.checked_at,
+                            "cause": target_episode.cause_error_class,
+                            "flapping": True,
+                        }
+                    )
 
         _update_probe(probe, transition, outcome.checked_at)
+        if notification_events:
+            from engine.notifications import enqueue_episode_event
+
+            for event in notification_events:
+                transaction.on_commit(
+                    lambda event=event, probe_id=probe.id, probe_name=probe.name: (
+                        enqueue_episode_event(
+                            probe_id=probe_id,
+                            probe_name=probe_name,
+                            event_type=event["type"],
+                            episode_id=event["episode_id"],
+                            occurred_at=event["occurred_at"],
+                            cause_error_class=event["cause"],
+                            flapping=event["flapping"],
+                        )
+                    )
+                )
         if probe.parent_id:
             from engine.groups import refresh_ancestors
 

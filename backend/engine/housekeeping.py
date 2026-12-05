@@ -10,6 +10,7 @@ from django.conf import settings
 from apps.heartbeats.partitions import ensure_partitions
 from apps.probes.models import WorkerHeartbeat
 from engine.clock import Clock
+from engine.notifications import dispatch_outbox
 from engine.retention import run_cleanup
 from engine.rollup import run_rollups
 from engine.statuspage import generate_snapshots
@@ -85,6 +86,15 @@ async def _snapshot_loop(clock: Clock) -> None:
         await asyncio.sleep(settings.AXOLOTL["SNAPSHOT_INTERVAL_SECONDS"])
 
 
+async def _notification_loop(clock: Clock) -> None:
+    while True:
+        try:
+            await sync_to_async(dispatch_outbox)(clock.now())
+        except Exception:
+            logger.exception("Notification dispatch failed")
+        await asyncio.sleep(5)
+
+
 async def run_housekeeping() -> None:
     clock = Clock()
     await sync_to_async(clock.sync)()
@@ -94,6 +104,7 @@ async def run_housekeeping() -> None:
         asyncio.create_task(_partition_loop(), name="partitions"),
         asyncio.create_task(_cleanup_loop(clock), name="cleanup"),
         asyncio.create_task(_snapshot_loop(clock), name="snapshots"),
+        asyncio.create_task(_notification_loop(clock), name="notifications"),
     ]
     try:
         await asyncio.gather(*tasks)

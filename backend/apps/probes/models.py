@@ -331,6 +331,34 @@ class BlindSpot(models.Model):
         return f"{self.probe_id}:{self.reason}"
 
 
+class TestRun(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "pending"
+        RUNNING = "running", "running"
+        DONE = "done", "done"
+        FAILED = "failed", "failed"
+
+    probe = models.ForeignKey(Probe, on_delete=models.CASCADE, related_name="test_runs")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    result = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="probe_test_runs",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "probes_test_run"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"test run {self.pk} of probe {self.probe_id}"
+
+
 class Artifact(models.Model):
     """File produced by a probe execution; only metadata lives in the database."""
 

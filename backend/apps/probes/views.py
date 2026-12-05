@@ -34,6 +34,7 @@ from engine.availability import (
     latency_series,
     resolve_window,
 )
+from engine.maintenance import is_in_maintenance
 from engine.manual import set_manual_status
 from engine.persist import record_beat
 from engine.state_machine import BeatOutcome
@@ -44,17 +45,21 @@ from .models import (
     Artifact,
     BlindSpot,
     Episode,
+    Maintenance,
     Probe,
     ProbeSecret,
     ScriptVersion,
     Tag,
+    TestRun,
     WorkerHeartbeat,
 )
 from .serializers import (
+    BulkActionSerializer,
     EpisodeSerializer,
     HealthResponseSerializer,
     HeartbeatPageSerializer,
     HeartbeatSerializer,
+    MaintenanceSerializer,
     ManualStatusSerializer,
     ProbeSecretSerializer,
     ProbeSecretWriteSerializer,
@@ -127,6 +132,7 @@ class ProbeViewSet(viewsets.ModelViewSet):
         "script_version_detail",
         "script_version_diff",
         "artifacts",
+        "test_run_status",
     }
     _ADMIN_ACTIONS = {"create_script_version", "rollback_script_version"}
 
@@ -464,6 +470,71 @@ class ProbeViewSet(viewsets.ModelViewSet):
         probe.refresh_from_db()
         return Response(self.get_serializer(probe).data)
 
+    @extend_schema(request=BulkActionSerializer, responses=OpenApiTypes.OBJECT)
+    @action(detail=False, methods=["post"])
+    def bulk(self, request):
+        serializer = BulkActionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        action_name = serializer.validated_data["action"]
+        ids = serializer.validated_data["ids"]
+        probes = Probe.objects.filter(pk__in=ids, archived_at__isnull=True)
+        now = timezone.now()
+        updated = 0
+        for probe in probes:
+            if action_name == "pause" and not probe.paused:
+                probe.paused = True
+                probe.save(update_fields=["paused", "updated_at"])
+                BlindSpot.objects.get_or_create(
+                    probe=probe,
+                    ended_at__isnull=True,
+                    defaults={"started_at": now, "reason": BlindSpotReason.PAUSED},
+                )
+                updated += 1
+            elif action_name == "resume" and probe.paused:
+                probe.paused = False
+                probe.save(update_fields=["paused", "updated_at"])
+                BlindSpot.objects.filter(
+                    probe=probe, ended_at__isnull=True, reason=BlindSpotReason.PAUSED
+                ).update(ended_at=now)
+                updated += 1
+            elif action_name == "archive":
+                probe.archived_at = now
+                probe.paused = True
+                probe.save(update_fields=["archived_at", "paused", "updated_at"])
+                BlindSpot.objects.filter(probe=probe, ended_at__isnull=True).update(
+                    ended_at=now, reason=BlindSpotReason.ARCHIVED
+                )
+                updated += 1
+        return Response({"updated": updated})
+
+    @extend_schema(request=None, responses=OpenApiTypes.OBJECT)
+    @action(detail=True, methods=["post"], url_path="test-run")
+    def create_test_run(self, request, pk=None):
+        probe = self.get_object()
+        run = TestRun.objects.create(probe=probe, created_by=request.user)
+        return Response(
+            {"request_id": run.id, "status": run.status},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path=r"test-run/(?P<request_id>\d+)",
+    )
+    def test_run_status(self, request, pk=None, request_id=None):
+        probe = self.get_object()
+        run = get_object_or_404(TestRun, pk=request_id, probe=probe)
+        return Response(
+            {
+                "request_id": run.id,
+                "status": run.status,
+                "result": run.result,
+                "finished_at": run.finished_at,
+            }
+        )
+
     @action(detail=True, methods=["get"])
     def secrets(self, request, pk=None):
         probe = self.get_object()
@@ -525,8 +596,28 @@ class ProbeViewSet(viewsets.ModelViewSet):
     @extend_schema(responses=OpenApiTypes.OBJECT)
     @action(detail=True, methods=["get"])
     def certificates(self, request, pk=None):
-        # Certificate expiry collection is implemented with the TLS executor.
-        return Response({"certificates": []})
+        probe = self.get_object()
+        heartbeat = (
+            Heartbeat.objects.filter(probe_id=probe.id, payload__has_key="days_left")
+            .order_by("-checked_at")
+            .first()
+        )
+        if heartbeat is None:
+            return Response({"certificates": []})
+        payload = heartbeat.payload or {}
+        return Response(
+            {
+                "certificates": [
+                    {
+                        "subject": payload.get("subject"),
+                        "issuer": payload.get("issuer"),
+                        "not_after": payload.get("not_after"),
+                        "days_left": payload.get("days_left"),
+                        "checked_at": heartbeat.checked_at,
+                    }
+                ]
+            }
+        )
 
 
 class EpisodeViewSet(viewsets.ReadOnlyModelViewSet):
@@ -637,6 +728,37 @@ class TagViewSet(viewsets.ModelViewSet):
     serializer_class = TagSerializer
     permission_classes = [IsAuthenticated, EditorPermission]
     lookup_value_regex = r"\d+"
+
+
+class MaintenanceViewSet(viewsets.ModelViewSet):
+    queryset = Maintenance.objects.prefetch_related("probes")
+    serializer_class = MaintenanceSerializer
+    permission_classes = [IsAuthenticated, ViewerPermission]
+    lookup_value_regex = r"\d+"
+
+    def get_permissions(self):
+        if self.action in {"list", "retrieve", "active"}:
+            return [IsAuthenticated(), ViewerPermission()]
+        return [IsAuthenticated(), EditorPermission()]
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @action(detail=False, methods=["get"])
+    def active(self, request):
+        now = timezone.now()
+        items = []
+        for maintenance in Maintenance.objects.filter(active=True).prefetch_related("probes"):
+            if is_in_maintenance(maintenance, now):
+                items.append(
+                    {
+                        "id": maintenance.id,
+                        "name": maintenance.name,
+                        "strategy": maintenance.strategy,
+                        "start_at": maintenance.start_at,
+                        "end_at": maintenance.end_at,
+                        "probes": [probe.id for probe in maintenance.probes.all()],
+                    }
+                )
+        return Response({"generated_at": now, "maintenances": items})
 
 
 class StatusBarView(APIView):
@@ -773,6 +895,7 @@ class HealthView(APIView):
 class ArtifactDownloadView(APIView):
     permission_classes = [IsAuthenticated, ViewerPermission]
 
+    @extend_schema(responses={(200, "application/octet-stream"): OpenApiTypes.BINARY})
     def get(self, request, pk: int):
         artifact = get_object_or_404(Artifact, pk=pk, deleted_at__isnull=True)
         base = Path(settings.AXOLOTL["DATA_DIR"]).resolve()

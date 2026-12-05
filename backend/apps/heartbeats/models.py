@@ -44,6 +44,40 @@ class Heartbeat(models.Model):
         return f"heartbeat {self.pk} probe {self.probe_id}"
 
 
+class RetentionConfig(models.Model):
+    """Singleton retention settings editable from the admin API."""
+
+    singleton = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    heartbeat_days = models.PositiveIntegerField(default=30)
+    rollup_minute_days = models.PositiveIntegerField(default=2)
+    rollup_hour_days = models.PositiveIntegerField(default=90)
+    rollup_day_days = models.PositiveIntegerField(default=730)
+    artifact_days = models.PositiveIntegerField(default=90)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "heartbeats_retention_config"
+
+    def __str__(self) -> str:
+        return f"retention(heartbeat={self.heartbeat_days}d)"
+
+    @classmethod
+    def load(cls):
+        from django.conf import settings
+
+        config = settings.AXOLOTL
+        instance, _created = cls.objects.get_or_create(
+            pk=1,
+            defaults={
+                "heartbeat_days": config["HEARTBEAT_RETENTION_DAYS"],
+                "rollup_minute_days": config["ROLLUP_MINUTE_RETENTION_DAYS"],
+                "rollup_hour_days": config["ROLLUP_HOUR_RETENTION_DAYS"],
+                "rollup_day_days": config["ROLLUP_DAY_RETENTION_DAYS"],
+            },
+        )
+        return instance
+
+
 class CleanupLog(models.Model):
     """Audit trail for retention runs, visible in the admin UI."""
 

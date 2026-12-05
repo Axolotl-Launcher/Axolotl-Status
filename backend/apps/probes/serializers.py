@@ -1,11 +1,12 @@
 """Serializers for probes, heartbeats and episodes."""
 
+from croniter import croniter
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .enums import EpisodeState, ProbeType
-from .models import Episode, Probe, ScriptVersion, Tag
+from .models import Episode, Maintenance, Probe, ScriptVersion, Tag
 
 # Minimal per-type option requirements, validated at the API boundary.
 _REQUIRED_OPTIONS = {
@@ -413,3 +414,51 @@ class StatusCountsSerializer(serializers.Serializer):
     maintenance_probes = serializers.IntegerField()
     node = serializers.DictField()
     top_failures = serializers.ListField(child=serializers.DictField())
+
+
+class MaintenanceSerializer(serializers.ModelSerializer):
+    probes = serializers.PrimaryKeyRelatedField(
+        queryset=Probe.objects.all(), many=True, required=False
+    )
+
+    class Meta:
+        model = Maintenance
+        fields = (
+            "id",
+            "name",
+            "strategy",
+            "timezone",
+            "duration_seconds",
+            "start_at",
+            "end_at",
+            "cron_expr",
+            "interval_days",
+            "weekdays",
+            "day_of_month",
+            "auto_end_after_successes",
+            "active",
+            "probes",
+        )
+        read_only_fields = ("id",)
+
+    def validate(self, attrs):
+        strategy = attrs.get("strategy", getattr(self.instance, "strategy", None))
+        if strategy == "cron":
+            expression = attrs.get("cron_expr", getattr(self.instance, "cron_expr", ""))
+            if not expression or not croniter.is_valid(expression):
+                raise serializers.ValidationError(
+                    {"cron_expr": ["A valid cron expression is required."]}
+                )
+        if strategy == "single":
+            start = attrs.get("start_at", getattr(self.instance, "start_at", None))
+            end = attrs.get("end_at", getattr(self.instance, "end_at", None))
+            if not start or not end:
+                raise serializers.ValidationError(
+                    {"detail": ["single windows require start_at and end_at."]}
+                )
+        return attrs
+
+
+class BulkActionSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["pause", "resume", "archive"])
+    ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False, max_length=500)

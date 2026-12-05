@@ -10,7 +10,7 @@ from django.db import connection
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.heartbeats.models import CleanupLog
+from apps.heartbeats.models import CleanupLog, RetentionConfig
 from apps.heartbeats.partitions import (
     drop_partition,
     ensure_partitions,
@@ -46,9 +46,8 @@ def run_cleanup(
 ) -> CleanupLog | None:
     """Drop expired partitions and rollup rows, guarded by an advisory lock."""
     config = settings.AXOLOTL
-    heartbeat_days = (
-        heartbeat_days if heartbeat_days is not None else config["HEARTBEAT_RETENTION_DAYS"]
-    )
+    retention = RetentionConfig.load()
+    heartbeat_days = heartbeat_days if heartbeat_days is not None else retention.heartbeat_days
     started_at = timezone.now()
     start_perf = time.perf_counter()
 
@@ -74,10 +73,15 @@ def run_cleanup(
                 dropped.append(name)
 
             rows_affected = 0
+            rollup_days = {
+                "ROLLUP_MINUTE_RETENTION_DAYS": retention.rollup_minute_days,
+                "ROLLUP_HOUR_RETENTION_DAYS": retention.rollup_hour_days,
+                "ROLLUP_DAY_RETENTION_DAYS": retention.rollup_day_days,
+            }
             for table, days_key in ROLLUP_TABLES:
                 cursor.execute(
                     f"DELETE FROM {table} WHERE bucket < %s",  # noqa: S608 - fixed table names
-                    [started_at - timedelta(days=config[days_key])],
+                    [started_at - timedelta(days=rollup_days[days_key])],
                 )
                 rows_affected += max(cursor.rowcount, 0)
 

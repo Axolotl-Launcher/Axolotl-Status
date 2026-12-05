@@ -7,9 +7,10 @@ from datetime import timedelta
 from asgiref.sync import sync_to_async
 
 from apps.probes.enums import BlindSpotReason, ProbeType
-from apps.probes.models import BlindSpot, Probe, WorkerHeartbeat
+from apps.probes.models import BlindSpot, Probe, TestRun, WorkerHeartbeat
 from engine.clock import Clock
-from engine.scheduler import Scheduler, WorkerStats
+from engine.executors import ExecContext, get_executor
+from engine.scheduler import Scheduler, WorkerStats, _load_secrets, apply_upside_down
 from engine.watchdog import push_watchdog_tick
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,74 @@ async def _watchdog_loop(clock: Clock) -> None:
         await asyncio.sleep(1)
 
 
+async def process_pending_test_runs(clock: Clock) -> int:
+    """Execute UI-requested test runs without writing to the heartbeat stream."""
+    runs = await sync_to_async(list)(
+        TestRun.objects.filter(status=TestRun.Status.PENDING).order_by("created_at")[:5]
+    )
+    processed = 0
+    for run in runs:
+        claimed = await sync_to_async(
+            TestRun.objects.filter(pk=run.pk, status=TestRun.Status.PENDING).update
+        )(status=TestRun.Status.RUNNING)
+        if not claimed:
+            continue
+
+        probe = await sync_to_async(Probe.objects.filter(pk=run.probe_id).first)()
+        new_status = TestRun.Status.DONE
+        result_payload = {}
+        if probe is None:
+            new_status = TestRun.Status.FAILED
+            result_payload = {"ok": False, "msg": "Probe no longer exists."}
+        else:
+            executor = get_executor(probe.type)
+            if executor is None:
+                new_status = TestRun.Status.FAILED
+                result_payload = {
+                    "ok": False,
+                    "error_class": "config",
+                    "msg": f"No executor implemented for probe type {probe.type}.",
+                }
+            else:
+                try:
+                    secrets = await sync_to_async(_load_secrets)(probe.id)
+                    result = await executor.execute(
+                        ExecContext(
+                            probe=probe,
+                            checked_at=clock.now(),
+                            timeout_seconds=probe.effective_timeout,
+                            secrets=secrets,
+                        )
+                    )
+                    result = apply_upside_down(probe, result)
+                    result_payload = {
+                        "ok": result.ok,
+                        "error_class": result.error_class,
+                        "msg": result.msg,
+                        "latency_ms": result.latency_ms,
+                        "http_status": result.http_status,
+                        "payload": result.payload,
+                    }
+                except Exception as exc:
+                    new_status = TestRun.Status.FAILED
+                    result_payload = {"ok": False, "msg": str(exc)[:500]}
+
+        await sync_to_async(TestRun.objects.filter(pk=run.pk).update)(
+            status=new_status, result=result_payload, finished_at=clock.now()
+        )
+        processed += 1
+    return processed
+
+
+async def _test_run_loop(clock: Clock) -> None:
+    while True:
+        try:
+            await process_pending_test_runs(clock)
+        except Exception:
+            logger.exception("Test run processing failed")
+        await asyncio.sleep(2)
+
+
 async def _clock_loop(clock: Clock) -> None:
     while True:
         await asyncio.sleep(60)
@@ -96,6 +165,7 @@ async def run_worker() -> None:
         asyncio.create_task(scheduler.run(), name="scheduler"),
         asyncio.create_task(_heartbeat_loop(clock, stats), name="worker-heartbeat"),
         asyncio.create_task(_watchdog_loop(clock), name="push-watchdog"),
+        asyncio.create_task(_test_run_loop(clock), name="test-runs"),
         asyncio.create_task(_clock_loop(clock), name="clock-sync"),
     ]
     try:

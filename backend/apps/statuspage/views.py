@@ -213,6 +213,7 @@ class PublicPageView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request, slug: str):
         payload = read_snapshot_file(slug)
         if payload is None:
@@ -286,6 +287,7 @@ class PublicConfirmView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request, token: str):
         try:
             payload = signing.loads(token, salt=CONFIRM_SALT, max_age=3 * 24 * 3600)
@@ -304,6 +306,7 @@ class PublicUnsubscribeView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request, token: str):
         try:
             payload = signing.loads(token, salt=UNSUBSCRIBE_SALT, max_age=365 * 24 * 3600)

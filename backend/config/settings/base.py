@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.heartbeats",
     "apps.statuspage",
     "apps.incidents",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [

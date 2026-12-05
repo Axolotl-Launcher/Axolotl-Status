@@ -4,6 +4,99 @@ info:
   version: 1.0.0
   description: Internal monitoring, status page and incident management API.
 paths:
+  /api/public/v1/pages/{slug}:
+    get:
+      operationId: api_public_v1_pages_retrieve
+      description: Anonymous read from the file snapshot; never reports operational
+        on failure.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/public/v1/pages/{slug}/subscribers:
+    post:
+      operationId: api_public_v1_pages_subscribers_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/public/v1/subscriptions/confirm/{token}:
+    get:
+      operationId: api_public_v1_subscriptions_confirm_retrieve
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/public/v1/subscriptions/unsubscribe/{token}:
+    get:
+      operationId: api_public_v1_subscriptions_unsubscribe_retrieve
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/push/{token}:
     get:
       operationId: api_push_retrieve
@@ -78,6 +171,553 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PushIngestResponse'
+          description: ''
+  /api/v1/admin/audit-logs:
+    get:
+      operationId: admin_audit_logs_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogList'
+          description: ''
+  /api/v1/admin/audit-logs/{id}:
+    get:
+      operationId: admin_audit_logs_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLog'
+          description: ''
+  /api/v1/admin/cleanup/logs:
+    get:
+      operationId: admin_cleanup_logs_list
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CleanupLog'
+          description: ''
+  /api/v1/admin/cleanup/run:
+    post:
+      operationId: admin_cleanup_run_create
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleanupLog'
+          description: ''
+  /api/v1/admin/notification-channels:
+    get:
+      operationId: admin_notification_channels_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedChannelList'
+          description: ''
+    post:
+      operationId: admin_notification_channels_create
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChannelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChannelRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Channel'
+          description: ''
+  /api/v1/admin/notification-channels/{id}:
+    get:
+      operationId: admin_notification_channels_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Channel'
+          description: ''
+    put:
+      operationId: admin_notification_channels_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChannelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChannelRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Channel'
+          description: ''
+    patch:
+      operationId: admin_notification_channels_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedChannelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedChannelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedChannelRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Channel'
+          description: ''
+    delete:
+      operationId: admin_notification_channels_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/admin/notification-channels/{id}/probes:
+    get:
+      operationId: admin_notification_channels_probes_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedChannelProbeList'
+          description: ''
+  /api/v1/admin/notification-channels/{id}/probes/{probe_id}:
+    delete:
+      operationId: admin_notification_channels_probes_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: probe_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/admin/notification-channels/{id}/probes/subscribe:
+    post:
+      operationId: admin_notification_channels_probes_subscribe_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelProbeWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChannelProbeWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChannelProbeWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelProbe'
+          description: ''
+  /api/v1/admin/outbox:
+    get:
+      operationId: admin_outbox_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOutboxList'
+          description: ''
+  /api/v1/admin/outbox/{id}:
+    get:
+      operationId: admin_outbox_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outbox'
+          description: ''
+  /api/v1/admin/settings:
+    get:
+      operationId: admin_settings_retrieve
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionConfig'
+          description: ''
+    patch:
+      operationId: admin_settings_partial_update
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRetentionConfigUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRetentionConfigUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRetentionConfigUpdateRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionConfig'
+          description: ''
+  /api/v1/admin/users:
+    get:
+      operationId: admin_users_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAdminUserList'
+          description: ''
+    post:
+      operationId: admin_users_create
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdminUserCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdminUserCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserCreate'
+          description: ''
+  /api/v1/admin/users/{id}:
+    patch:
+      operationId: admin_users_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAdminUserUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAdminUserUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAdminUserUpdateRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserUpdate'
+          description: ''
+  /api/v1/admin/worker:
+    get:
+      operationId: admin_worker_retrieve
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/artifacts/{id}/download:
+    get:
+      operationId: artifacts_download_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - artifacts
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
           description: ''
   /api/v1/auth/csrf:
     get:
@@ -240,6 +880,461 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/auto-escalation-rules:
+    get:
+      operationId: auto_escalation_rules_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - auto-escalation-rules
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAutoEscalationRuleList'
+          description: ''
+    post:
+      operationId: auto_escalation_rules_create
+      tags:
+      - auto-escalation-rules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutoEscalationRuleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AutoEscalationRuleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AutoEscalationRuleRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutoEscalationRule'
+          description: ''
+  /api/v1/auto-escalation-rules/{id}:
+    get:
+      operationId: auto_escalation_rules_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - auto-escalation-rules
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutoEscalationRule'
+          description: ''
+    put:
+      operationId: auto_escalation_rules_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - auto-escalation-rules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutoEscalationRuleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AutoEscalationRuleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AutoEscalationRuleRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutoEscalationRule'
+          description: ''
+    patch:
+      operationId: auto_escalation_rules_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - auto-escalation-rules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAutoEscalationRuleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAutoEscalationRuleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAutoEscalationRuleRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutoEscalationRule'
+          description: ''
+    delete:
+      operationId: auto_escalation_rules_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - auto-escalation-rules
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/components:
+    get:
+      operationId: components_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - components
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedComponentList'
+          description: ''
+    post:
+      operationId: components_create
+      tags:
+      - components
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComponentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ComponentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComponentRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+          description: ''
+  /api/v1/components/{id}:
+    get:
+      operationId: components_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - components
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+          description: ''
+    put:
+      operationId: components_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - components
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComponentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ComponentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComponentRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+          description: ''
+    patch:
+      operationId: components_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - components
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedComponentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedComponentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedComponentRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+          description: ''
+    delete:
+      operationId: components_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - components
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/components/{id}/clear_status:
+    delete:
+      operationId: components_clear_status_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - components
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/components/{id}/history:
+    get:
+      operationId: components_history_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - components
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedComponentStatusHistoryList'
+          description: ''
+  /api/v1/components/{id}/probes:
+    put:
+      operationId: components_probes_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - components
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeIdsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProbeIdsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProbeIdsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Component'
+          description: ''
+  /api/v1/components/{id}/status:
+    post:
+      operationId: components_status_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - components
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualComponentStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualComponentStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualComponentStatusRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/components/{id}/uptime:
+    get:
+      operationId: components_uptime_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - components
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/episodes:
     get:
       operationId: episodes_list
@@ -312,6 +1407,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/Episode'
           description: ''
+  /api/v1/episodes/{id}/escalate:
+    post:
+      operationId: episodes_escalate_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - episodes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/health:
     get:
       operationId: health_retrieve
@@ -326,6 +1458,801 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+          description: ''
+  /api/v1/incidents:
+    get:
+      operationId: incidents_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIncidentList'
+          description: ''
+    post:
+      operationId: incidents_create
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidentRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+  /api/v1/incidents/{id}:
+    get:
+      operationId: incidents_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+    put:
+      operationId: incidents_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidentRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+    patch:
+      operationId: incidents_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidentRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+    delete:
+      operationId: incidents_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/incidents/{id}/components:
+    put:
+      operationId: incidents_components_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentComponentsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidentComponentsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidentComponentsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+  /api/v1/incidents/{id}/episodes:
+    post:
+      operationId: incidents_episodes_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentEpisodeWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidentEpisodeWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidentEpisodeWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+    delete:
+      operationId: incidents_episodes_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/incidents/{id}/postmortem:
+    patch:
+      operationId: incidents_postmortem_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPostmortemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPostmortemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPostmortemRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+  /api/v1/incidents/{id}/publish:
+    post:
+      operationId: incidents_publish_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+  /api/v1/incidents/{id}/resolve:
+    post:
+      operationId: incidents_resolve_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Incident'
+          description: ''
+  /api/v1/incidents/{id}/roles:
+    get:
+      operationId: incidents_roles_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: incidents_roles_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentRoleWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidentRoleWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidentRoleWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/incidents/{id}/roles/{role_id}:
+    delete:
+      operationId: incidents_roles_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: role_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/incidents/{id}/tasks:
+    get:
+      operationId: incidents_tasks_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIncidentTaskList'
+          description: ''
+    post:
+      operationId: incidents_tasks_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentTaskRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidentTaskRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidentTaskRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIncidentTaskList'
+          description: ''
+  /api/v1/incidents/{id}/tasks/{task_id}:
+    patch:
+      operationId: incidents_tasks_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidentTaskRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidentTaskRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedIncidentTaskRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentTask'
+          description: ''
+    delete:
+      operationId: incidents_tasks_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/incidents/{id}/updates:
+    get:
+      operationId: incidents_updates_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - incidents
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIncidentUpdateList'
+          description: ''
+    post:
+      operationId: incidents_updates_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - incidents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IncidentUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IncidentUpdateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIncidentUpdateList'
+          description: ''
+  /api/v1/maintenances:
+    get:
+      operationId: maintenances_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - maintenances
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMaintenanceList'
+          description: ''
+    post:
+      operationId: maintenances_create
+      tags:
+      - maintenances
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Maintenance'
+          description: ''
+  /api/v1/maintenances/{id}:
+    get:
+      operationId: maintenances_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - maintenances
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Maintenance'
+          description: ''
+    put:
+      operationId: maintenances_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - maintenances
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Maintenance'
+          description: ''
+    patch:
+      operationId: maintenances_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - maintenances
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Maintenance'
+          description: ''
+    delete:
+      operationId: maintenances_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - maintenances
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/maintenances/active:
+    get:
+      operationId: maintenances_active_retrieve
+      tags:
+      - maintenances
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/probes:
     get:
@@ -485,6 +2412,63 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/probes/{id}/artifacts:
+    get:
+      operationId: probes_artifacts_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/probes/{id}/availability:
+    get:
+      operationId: probes_availability_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProbeSecretList'
+          description: ''
   /api/v1/probes/{id}/certificates:
     get:
       operationId: probes_certificates_retrieve
@@ -529,6 +2513,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HeartbeatPage'
+          description: ''
+  /api/v1/probes/{id}/latency:
+    get:
+      operationId: probes_latency_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/probes/{id}/manual-status:
+    post:
+      operationId: probes_manual_status_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualStatusRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
           description: ''
   /api/v1/probes/{id}/pause:
     post:
@@ -596,9 +2637,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Probe'
           description: ''
-  /api/v1/probes/{id}/secrets:
+  /api/v1/probes/{id}/script-versions:
     get:
-      operationId: probes_secrets_list
+      operationId: probes_script_versions_list
       parameters:
       - in: path
         name: id
@@ -628,7 +2669,141 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedProbeSecretList'
+                $ref: '#/components/schemas/PaginatedScriptVersionList'
+          description: ''
+    post:
+      operationId: probes_script_versions_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScriptVersionCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScriptVersionCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScriptVersionCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptVersion'
+          description: ''
+  /api/v1/probes/{id}/script-versions/{version}:
+    get:
+      operationId: probes_script_versions_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: version
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptVersion'
+          description: ''
+  /api/v1/probes/{id}/script-versions/{version}/rollback:
+    post:
+      operationId: probes_script_versions_rollback_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: version
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+          description: ''
+  /api/v1/probes/{id}/script-versions/diff:
+    get:
+      operationId: probes_script_versions_diff_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/probes/{id}/secrets:
+    get:
+      operationId: probes_secrets_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
           description: ''
   /api/v1/probes/{id}/secrets/{key}:
     put:
@@ -689,6 +2864,86 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/probes/{id}/test-run:
+    post:
+      operationId: probes_test_run_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/probes/{id}/test-run/{request_id}:
+    get:
+      operationId: probes_test_run_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: request_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/probes/bulk:
+    post:
+      operationId: probes_bulk_create
+      tags:
+      - probes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/status-bar:
     get:
       operationId: status_bar_retrieve
@@ -703,6 +2958,334 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StatusCounts'
+          description: ''
+  /api/v1/status-pages:
+    get:
+      operationId: status_pages_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - status-pages
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPageList'
+          description: ''
+    post:
+      operationId: status_pages_create
+      tags:
+      - status-pages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PageRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+          description: ''
+  /api/v1/status-pages/{id}:
+    get:
+      operationId: status_pages_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+          description: ''
+    put:
+      operationId: status_pages_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PageRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+          description: ''
+    patch:
+      operationId: status_pages_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPageRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+          description: ''
+    delete:
+      operationId: status_pages_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/status-pages/{id}/acl:
+    get:
+      operationId: status_pages_acl_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acl'
+          description: ''
+    put:
+      operationId: status_pages_acl_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AclRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AclRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AclRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acl'
+          description: ''
+  /api/v1/status-pages/{id}/snapshot:
+    get:
+      operationId: status_pages_snapshot_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/status-pages/{id}/subscribers:
+    get:
+      operationId: status_pages_subscribers_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - status-pages
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSubscriberList'
+          description: ''
+  /api/v1/status-pages/{id}/subscribers/{subscriber_id}:
+    delete:
+      operationId: status_pages_subscribers_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: subscriber_id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/status-pages/{id}/subscribers/add:
+    post:
+      operationId: status_pages_subscribers_add_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - status-pages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscriber'
           description: ''
   /api/v1/tags:
     get:
@@ -972,6 +3555,206 @@ components:
       - revoked_at
       - scopes
       - token_prefix
+    Acl:
+      type: object
+      properties:
+        user_ids:
+          type: array
+          items:
+            type: integer
+      required:
+      - user_ids
+    AclRequest:
+      type: object
+      properties:
+        user_ids:
+          type: array
+          items:
+            type: integer
+      required:
+      - user_ids
+    ActionEnum:
+      enum:
+      - pause
+      - resume
+      - archive
+      type: string
+      description: |-
+        * `pause` - pause
+        * `resume` - resume
+        * `archive` - archive
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Email address
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        role:
+          type: string
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - email
+      - id
+      - is_active
+      - last_login
+      - role
+      - username
+    AdminUserCreate:
+      type: object
+      properties:
+        username:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          default: ''
+        password:
+          type: string
+          minLength: 12
+        role:
+          allOf:
+          - $ref: '#/components/schemas/Role43bEnum'
+          default: viewer
+      required:
+      - password
+      - username
+    AdminUserCreateRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          default: ''
+        password:
+          type: string
+          minLength: 12
+        role:
+          allOf:
+          - $ref: '#/components/schemas/Role43bEnum'
+          default: viewer
+      required:
+      - password
+      - username
+    AdminUserUpdate:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/Role43bEnum'
+        is_active:
+          type: boolean
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        actor:
+          type: integer
+          readOnly: true
+          nullable: true
+        actor_username:
+          type: string
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        target_type:
+          type: string
+          readOnly: true
+        target_id:
+          type: string
+          readOnly: true
+        detail:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor
+      - actor_username
+      - created_at
+      - detail
+      - id
+      - target_id
+      - target_type
+    AutoEscalationRule:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        probe:
+          type: integer
+          nullable: true
+        condition: {}
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        enabled:
+          type: boolean
+      required:
+      - id
+      - name
+    AutoEscalationRuleRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        probe:
+          type: integer
+          nullable: true
+        condition: {}
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        enabled:
+          type: boolean
+      required:
+      - name
+    BulkActionRequest:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 500
+      required:
+      - action
+      - ids
     CauseErrorClassEnum:
       enum:
       - timeout
@@ -998,6 +3781,305 @@ components:
         * `config` - config
         * `node_unreachable` - node_unreachable
         * `none` - none
+    Channel:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        type:
+          $ref: '#/components/schemas/ChannelTypeEnum'
+        target:
+          type: string
+          maxLength: 255
+        has_secret:
+          type: boolean
+          readOnly: true
+        enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - has_secret
+      - id
+      - name
+      - target
+      - type
+    ChannelProbe:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        probe:
+          type: integer
+        probe_name:
+          type: string
+          readOnly: true
+        on_open:
+          type: boolean
+        on_close:
+          type: boolean
+        on_flapping:
+          type: boolean
+      required:
+      - id
+      - probe
+      - probe_name
+    ChannelProbeWriteRequest:
+      type: object
+      properties:
+        probe_id:
+          type: integer
+        on_open:
+          type: boolean
+          default: true
+        on_close:
+          type: boolean
+          default: true
+        on_flapping:
+          type: boolean
+          default: false
+      required:
+      - probe_id
+    ChannelRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        type:
+          $ref: '#/components/schemas/ChannelTypeEnum'
+        target:
+          type: string
+          minLength: 1
+          maxLength: 255
+        secret:
+          type: string
+          writeOnly: true
+          default: ''
+        enabled:
+          type: boolean
+      required:
+      - name
+      - target
+      - type
+    ChannelTypeEnum:
+      enum:
+      - email
+      - webhook
+      type: string
+      description: |-
+        * `email` - email
+        * `webhook` - webhook
+    CleanupLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CleanupLogStatusEnum'
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+        duration_ms:
+          type: integer
+          readOnly: true
+        range_from:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        range_to:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rows_affected:
+          type: integer
+          readOnly: true
+        partitions_dropped:
+          readOnly: true
+        partitions_skipped:
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+        triggered_by:
+          type: string
+          readOnly: true
+      required:
+      - duration_ms
+      - error
+      - finished_at
+      - id
+      - kind
+      - partitions_dropped
+      - partitions_skipped
+      - range_from
+      - range_to
+      - rows_affected
+      - started_at
+      - status
+      - triggered_by
+    CleanupLogStatusEnum:
+      enum:
+      - success
+      - failed
+      type: string
+      description: |-
+        * `success` - success
+        * `failed` - failed
+    Component:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        page:
+          type: integer
+        group:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          maxLength: 128
+        description:
+          type: string
+        order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        manual_override:
+          type: boolean
+        manual_status:
+          $ref: '#/components/schemas/ManualStatusEnum'
+        manual_status_until:
+          type: string
+          format: date-time
+          nullable: true
+        show_uptime:
+          type: boolean
+        probes:
+          type: array
+          items:
+            type: integer
+        status:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
+      - page
+      - status
+    ComponentRequest:
+      type: object
+      properties:
+        page:
+          type: integer
+        group:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+        order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        manual_override:
+          type: boolean
+        manual_status:
+          $ref: '#/components/schemas/ManualStatusEnum'
+        manual_status_until:
+          type: string
+          format: date-time
+          nullable: true
+        show_uptime:
+          type: boolean
+        probes:
+          type: array
+          items:
+            type: integer
+      required:
+      - name
+      - page
+    ComponentStatusHistory:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ComponentStatusHistoryStatusEnum'
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+        episode_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+      required:
+      - ended_at
+      - episode_id
+      - id
+      - note
+      - source
+      - started_at
+      - status
+    ComponentStatusHistoryStatusEnum:
+      enum:
+      - operational
+      - under_maintenance
+      - degraded_performance
+      - partial_outage
+      - major_outage
+      - unconfirmed
+      - unknown
+      type: string
+      description: |-
+        * `operational` - operational
+        * `under_maintenance` - under_maintenance
+        * `degraded_performance` - degraded_performance
+        * `partial_outage` - partial_outage
+        * `major_outage` - major_outage
+        * `unconfirmed` - unconfirmed
+        * `unknown` - unknown
     CsrfResponse:
       type: object
       properties:
@@ -1249,6 +4331,264 @@ components:
       - has_more
       - next_cursor
       - results
+    Incident:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        summary:
+          type: string
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        impact:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        detected_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_public:
+          type: boolean
+          readOnly: true
+        published_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        postmortem:
+          type: string
+        created_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        components:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        episodes:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+      required:
+      - components
+      - created_at
+      - created_by
+      - episodes
+      - id
+      - is_public
+      - published_at
+      - resolved_at
+      - title
+      - updated_at
+    IncidentComponentWriteRequest:
+      type: object
+      properties:
+        component_id:
+          type: integer
+        status:
+          $ref: '#/components/schemas/Status21aEnum'
+      required:
+      - component_id
+      - status
+    IncidentComponentsRequest:
+      type: object
+      properties:
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentComponentWriteRequest'
+      required:
+      - components
+    IncidentEpisodeWriteRequest:
+      type: object
+      properties:
+        episode_ids:
+          type: array
+          items:
+            type: integer
+      required:
+      - episode_ids
+    IncidentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        impact:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        detected_at:
+          type: string
+          format: date-time
+          nullable: true
+        postmortem:
+          type: string
+      required:
+      - title
+    IncidentRoleWriteRequest:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        role:
+          $ref: '#/components/schemas/IncidentRoleWriteRoleEnum'
+      required:
+      - role
+      - user_id
+    IncidentRoleWriteRoleEnum:
+      enum:
+      - commander
+      - comms
+      - ops
+      type: string
+      description: |-
+        * `commander` - commander
+        * `comms` - comms
+        * `ops` - ops
+    IncidentTask:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 255
+        assignee:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/IncidentTaskStatusEnum'
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - title
+    IncidentTaskRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        assignee:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/IncidentTaskStatusEnum'
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - title
+    IncidentTaskStatusEnum:
+      enum:
+      - open
+      - done
+      type: string
+      description: |-
+        * `open` - open
+        * `done` - done
+    IncidentUpdate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        message:
+          type: string
+        notify_subscribers:
+          type: boolean
+        created_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - id
+      - message
+      - stage
+    IncidentUpdateRequest:
+      type: object
+      properties:
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        message:
+          type: string
+          minLength: 1
+        notify_subscribers:
+          type: boolean
+      required:
+      - message
+      - stage
+    InstallStatusEnum:
+      enum:
+      - pending
+      - installing
+      - ready
+      - failed
+      type: string
+      description: |-
+        * `pending` - pending
+        * `installing` - installing
+        * `ready` - ready
+        * `failed` - failed
     LoginRequest:
       type: object
       properties:
@@ -1262,6 +4602,310 @@ components:
       required:
       - password
       - username
+    Maintenance:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        strategy:
+          $ref: '#/components/schemas/StrategyEnum'
+        timezone:
+          type: string
+          maxLength: 64
+        duration_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        start_at:
+          type: string
+          format: date-time
+          nullable: true
+        end_at:
+          type: string
+          format: date-time
+          nullable: true
+        cron_expr:
+          type: string
+          maxLength: 64
+        interval_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        weekdays: {}
+        day_of_month:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        auto_end_after_successes:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        active:
+          type: boolean
+        probes:
+          type: array
+          items:
+            type: integer
+      required:
+      - id
+      - name
+      - strategy
+    MaintenanceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        strategy:
+          $ref: '#/components/schemas/StrategyEnum'
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        duration_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        start_at:
+          type: string
+          format: date-time
+          nullable: true
+        end_at:
+          type: string
+          format: date-time
+          nullable: true
+        cron_expr:
+          type: string
+          maxLength: 64
+        interval_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        weekdays: {}
+        day_of_month:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        auto_end_after_successes:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        active:
+          type: boolean
+        probes:
+          type: array
+          items:
+            type: integer
+      required:
+      - name
+      - strategy
+    ManualComponentStatusRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/Status21aEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 255
+        until:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - status
+    ManualStatusEnum:
+      enum:
+      - operational
+      - under_maintenance
+      - degraded_performance
+      - partial_outage
+      - major_outage
+      type: string
+      description: |-
+        * `operational` - operational
+        * `under_maintenance` - under_maintenance
+        * `degraded_performance` - degraded_performance
+        * `partial_outage` - partial_outage
+        * `major_outage` - major_outage
+    ManualStatusRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ManualStatusStatusEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - status
+    ManualStatusStatusEnum:
+      enum:
+      - up
+      - down
+      - pending
+      type: string
+      description: |-
+        * `up` - up
+        * `down` - down
+        * `pending` - pending
+    Outbox:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        channel:
+          type: integer
+          readOnly: true
+          nullable: true
+        channel_name:
+          type: string
+          readOnly: true
+        recipient:
+          type: string
+          format: email
+          readOnly: true
+          default: ''
+        event_type:
+          type: string
+          readOnly: true
+        dedupe_key:
+          type: string
+          readOnly: true
+        payload:
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/OutboxStatusEnum'
+          readOnly: true
+        attempts:
+          type: integer
+          readOnly: true
+        next_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_error:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - attempts
+      - channel
+      - channel_name
+      - created_at
+      - dedupe_key
+      - event_type
+      - id
+      - last_error
+      - next_attempt_at
+      - payload
+      - recipient
+      - sent_at
+      - status
+    OutboxStatusEnum:
+      enum:
+      - pending
+      - sending
+      - sent
+      - failed
+      - dead
+      type: string
+      description: |-
+        * `pending` - pending
+        * `sending` - sending
+        * `sent` - sent
+        * `failed` - failed
+        * `dead` - dead
+    Page:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        slug:
+          type: string
+          maxLength: 64
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 128
+        description:
+          type: string
+        visibility:
+          $ref: '#/components/schemas/VisibilityEnum'
+        custom_domain:
+          type: string
+          maxLength: 255
+        timezone:
+          type: string
+          maxLength: 64
+        footer_text:
+          type: string
+        show_unconfirmed:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - slug
+      - updated_at
+    PageRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+        visibility:
+          $ref: '#/components/schemas/VisibilityEnum'
+        custom_domain:
+          type: string
+          maxLength: 255
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        footer_text:
+          type: string
+        show_unconfirmed:
+          type: boolean
+      required:
+      - name
+      - slug
     PaginatedAPITokenList:
       type: object
       required:
@@ -1285,6 +4929,167 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/APIToken'
+    PaginatedAdminUserList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUser'
+    PaginatedAuditLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+    PaginatedAutoEscalationRuleList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutoEscalationRule'
+    PaginatedChannelList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Channel'
+    PaginatedChannelProbeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelProbe'
+    PaginatedComponentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Component'
+    PaginatedComponentStatusHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComponentStatusHistory'
     PaginatedEpisodeList:
       type: object
       required:
@@ -1308,6 +5113,144 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Episode'
+    PaginatedIncidentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Incident'
+    PaginatedIncidentTaskList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentTask'
+    PaginatedIncidentUpdateList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentUpdate'
+    PaginatedMaintenanceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Maintenance'
+    PaginatedOutboxList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Outbox'
+    PaginatedPageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Page'
     PaginatedProbeList:
       type: object
       required:
@@ -1354,6 +5297,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProbeSecret'
+    PaginatedScriptVersionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScriptVersion'
+    PaginatedSubscriberList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subscriber'
     PaginatedTagList:
       type: object
       required:
@@ -1389,6 +5378,204 @@ components:
       required:
       - current_password
       - new_password
+    PatchedAdminUserUpdateRequest:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/Role43bEnum'
+        is_active:
+          type: boolean
+    PatchedAutoEscalationRuleRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        probe:
+          type: integer
+          nullable: true
+        condition: {}
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        enabled:
+          type: boolean
+    PatchedChannelRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        type:
+          $ref: '#/components/schemas/ChannelTypeEnum'
+        target:
+          type: string
+          minLength: 1
+          maxLength: 255
+        secret:
+          type: string
+          writeOnly: true
+          default: ''
+        enabled:
+          type: boolean
+    PatchedComponentRequest:
+      type: object
+      properties:
+        page:
+          type: integer
+        group:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+        order:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        manual_override:
+          type: boolean
+        manual_status:
+          $ref: '#/components/schemas/ManualStatusEnum'
+        manual_status_until:
+          type: string
+          format: date-time
+          nullable: true
+        show_uptime:
+          type: boolean
+        probes:
+          type: array
+          items:
+            type: integer
+    PatchedIncidentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        impact:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        detected_at:
+          type: string
+          format: date-time
+          nullable: true
+        postmortem:
+          type: string
+    PatchedIncidentTaskRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        assignee:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/IncidentTaskStatusEnum'
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+    PatchedMaintenanceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        strategy:
+          $ref: '#/components/schemas/StrategyEnum'
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        duration_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        start_at:
+          type: string
+          format: date-time
+          nullable: true
+        end_at:
+          type: string
+          format: date-time
+          nullable: true
+        cron_expr:
+          type: string
+          maxLength: 64
+        interval_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        weekdays: {}
+        day_of_month:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        auto_end_after_successes:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        active:
+          type: boolean
+        probes:
+          type: array
+          items:
+            type: integer
+    PatchedPageRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+        visibility:
+          $ref: '#/components/schemas/VisibilityEnum'
+        custom_domain:
+          type: string
+          maxLength: 255
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        footer_text:
+          type: string
+        show_unconfirmed:
+          type: boolean
+    PatchedPostmortemRequest:
+      type: object
+      properties:
+        postmortem:
+          type: string
     PatchedProbeRequest:
       type: object
       properties:
@@ -1397,7 +5584,7 @@ components:
           minLength: 1
           maxLength: 128
         type:
-          $ref: '#/components/schemas/TypeEnum'
+          $ref: '#/components/schemas/ProbeTypeEnum'
         paused:
           type: boolean
         interval:
@@ -1461,6 +5648,32 @@ components:
             type: integer
             writeOnly: true
           writeOnly: true
+        parent:
+          type: integer
+          nullable: true
+    PatchedRetentionConfigUpdateRequest:
+      type: object
+      properties:
+        heartbeat_days:
+          type: integer
+          maximum: 3650
+          minimum: 1
+        rollup_minute_days:
+          type: integer
+          maximum: 30
+          minimum: 1
+        rollup_hour_days:
+          type: integer
+          maximum: 730
+          minimum: 1
+        rollup_day_days:
+          type: integer
+          maximum: 3650
+          minimum: 1
+        artifact_days:
+          type: integer
+          maximum: 3650
+          minimum: 1
     PatchedTagRequest:
       type: object
       properties:
@@ -1482,7 +5695,7 @@ components:
           type: string
           maxLength: 128
         type:
-          $ref: '#/components/schemas/TypeEnum'
+          $ref: '#/components/schemas/ProbeTypeEnum'
         paused:
           type: boolean
         archived_at:
@@ -1562,11 +5775,19 @@ components:
           allOf:
           - $ref: '#/components/schemas/EpisodeBrief'
           readOnly: true
+        availability:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
         tags:
           type: array
           items:
             $ref: '#/components/schemas/Tag'
           readOnly: true
+        parent:
+          type: integer
+          nullable: true
         current_script_version:
           type: integer
           readOnly: true
@@ -1591,6 +5812,7 @@ components:
           readOnly: true
       required:
       - archived_at
+      - availability
       - created_at
       - current_script_version
       - id
@@ -1606,6 +5828,15 @@ components:
       - tags
       - type
       - updated_at
+    ProbeIdsRequest:
+      type: object
+      properties:
+        probe_ids:
+          type: array
+          items:
+            type: integer
+      required:
+      - probe_ids
     ProbeRequest:
       type: object
       properties:
@@ -1614,7 +5845,7 @@ components:
           minLength: 1
           maxLength: 128
         type:
-          $ref: '#/components/schemas/TypeEnum'
+          $ref: '#/components/schemas/ProbeTypeEnum'
         paused:
           type: boolean
         interval:
@@ -1678,6 +5909,9 @@ components:
             type: integer
             writeOnly: true
           writeOnly: true
+        parent:
+          type: integer
+          nullable: true
       required:
       - name
       - type
@@ -1703,6 +5937,38 @@ components:
           minLength: 1
       required:
       - value
+    ProbeTypeEnum:
+      enum:
+      - http
+      - keyword
+      - json_query
+      - port
+      - ping
+      - dns
+      - tls
+      - push
+      - postgres
+      - mysql
+      - redis
+      - python
+      - manual
+      - group
+      type: string
+      description: |-
+        * `http` - http
+        * `keyword` - keyword
+        * `json_query` - json_query
+        * `port` - port
+        * `ping` - ping
+        * `dns` - dns
+        * `tls` - tls
+        * `push` - push
+        * `postgres` - postgres
+        * `mysql` - mysql
+        * `redis` - redis
+        * `python` - python
+        * `manual` - manual
+        * `group` - group
     PushIngestResponse:
       type: object
       properties:
@@ -1728,6 +5994,45 @@ components:
       - push_token
       - push_token_prefix
       - rotated_at
+    RetentionConfig:
+      type: object
+      properties:
+        heartbeat_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        rollup_minute_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        rollup_hour_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        rollup_day_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        artifact_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - updated_at
+    Role43bEnum:
+      enum:
+      - admin
+      - editor
+      - viewer
+      type: string
+      description: |-
+        * `admin` - admin
+        * `editor` - editor
+        * `viewer` - viewer
     ScopesEnum:
       enum:
       - read
@@ -1736,6 +6041,122 @@ components:
       description: |-
         * `read` - read
         * `write` - write
+    ScriptVersion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+        requirements:
+          type: string
+          readOnly: true
+        requirements_lock:
+          type: string
+          readOnly: true
+        sha256:
+          type: string
+          readOnly: true
+        entrypoint:
+          type: string
+          readOnly: true
+        install_status:
+          allOf:
+          - $ref: '#/components/schemas/InstallStatusEnum'
+          readOnly: true
+        install_error:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        timeout_seconds:
+          type: integer
+          readOnly: true
+        cpu_limit:
+          type: integer
+          readOnly: true
+        memory_limit_mb:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cpu_limit
+      - created_at
+      - entrypoint
+      - id
+      - install_error
+      - install_status
+      - memory_limit_mb
+      - note
+      - requirements
+      - requirements_lock
+      - sha256
+      - source
+      - timeout_seconds
+      - version
+    ScriptVersionCreateRequest:
+      type: object
+      properties:
+        source:
+          type: string
+          minLength: 1
+        requirements:
+          type: string
+          default: ''
+        note:
+          type: string
+          default: ''
+          maxLength: 255
+        timeout_seconds:
+          type: integer
+          maximum: 3600
+          minimum: 1
+          default: 60
+        cpu_limit:
+          type: integer
+          maximum: 32
+          minimum: 1
+          default: 1
+        memory_limit_mb:
+          type: integer
+          maximum: 8192
+          minimum: 32
+          default: 256
+      required:
+      - source
+    SeverityEnum:
+      enum:
+      - Low
+      - Medium
+      - High
+      - Critical
+      type: string
+      description: |-
+        * `Low` - Low
+        * `Medium` - Medium
+        * `High` - High
+        * `Critical` - Critical
+    StageEnum:
+      enum:
+      - investigating
+      - identified
+      - monitoring
+      - resolved
+      type: string
+      description: |-
+        * `investigating` - investigating
+        * `identified` - identified
+        * `monitoring` - monitoring
+        * `resolved` - resolved
     StateEnum:
       enum:
       - open
@@ -1744,6 +6165,20 @@ components:
       description: |-
         * `open` - open
         * `closed` - closed
+    Status21aEnum:
+      enum:
+      - operational
+      - under_maintenance
+      - degraded_performance
+      - partial_outage
+      - major_outage
+      type: string
+      description: |-
+        * `operational` - operational
+        * `under_maintenance` - under_maintenance
+        * `degraded_performance` - degraded_performance
+        * `partial_outage` - partial_outage
+        * `major_outage` - major_outage
     StatusCounts:
       type: object
       description: Schema helper for the status bar payload.
@@ -1758,6 +6193,8 @@ components:
         pending_probes:
           type: integer
         unconfirmed_episodes:
+          type: integer
+        open_incidents:
           type: integer
         flapping_episodes:
           type: integer
@@ -1780,10 +6217,70 @@ components:
       - generated_at
       - maintenance_probes
       - node
+      - open_incidents
       - pending_probes
       - stale
       - top_failures
       - unconfirmed_episodes
+    StrategyEnum:
+      enum:
+      - manual
+      - single
+      - cron
+      - recurring-interval
+      - recurring-weekday
+      - recurring-day-of-month
+      type: string
+      description: |-
+        * `manual` - manual
+        * `single` - single
+        * `cron` - cron
+        * `recurring-interval` - recurring-interval
+        * `recurring-weekday` - recurring-weekday
+        * `recurring-day-of-month` - recurring-day-of-month
+    SubscribeRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - email
+    Subscriber:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        unsubscribed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        bounce_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - bounce_count
+      - confirmed_at
+      - created_at
+      - email
+      - id
+      - unsubscribed_at
     Tag:
       type: object
       properties:
@@ -1812,36 +6309,6 @@ components:
           maxLength: 7
       required:
       - name
-    TypeEnum:
-      enum:
-      - http
-      - keyword
-      - json_query
-      - port
-      - ping
-      - dns
-      - tls
-      - push
-      - postgres
-      - mysql
-      - redis
-      - python
-      - manual
-      type: string
-      description: |-
-        * `http` - http
-        * `keyword` - keyword
-        * `json_query` - json_query
-        * `port` - port
-        * `ping` - ping
-        * `dns` - dns
-        * `tls` - tls
-        * `push` - push
-        * `postgres` - postgres
-        * `mysql` - mysql
-        * `redis` - redis
-        * `python` - python
-        * `manual` - manual
     User:
       type: object
       properties:
@@ -1879,6 +6346,16 @@ components:
       - permissions
       - role
       - username
+    VisibilityEnum:
+      enum:
+      - private
+      - restricted
+      - public
+      type: string
+      description: |-
+        * `private` - private
+        * `restricted` - restricted
+        * `public` - public
   securitySchemes:
     ApiToken:
       type: apiKey

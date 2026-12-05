@@ -17,6 +17,7 @@ from apps.accounts.permissions import (
 )
 from apps.probes.models import Episode
 from apps.statuspage.models import Component
+from engine.notifications import enqueue_recipient_email
 
 from .models import (
     AutoEscalationRule,
@@ -37,6 +38,30 @@ from .serializers import (
     IncidentUpdateSerializer,
     PostmortemSerializer,
 )
+
+
+def _notify_subscribers(incident, message: str, dedupe_suffix: str) -> None:
+    from apps.statuspage.models import Subscriber
+
+    page_ids = incident.components.values_list("component__page_id", flat=True).distinct()
+    if not page_ids:
+        return
+    subscribers = Subscriber.objects.filter(
+        page_id__in=page_ids,
+        confirmed_at__isnull=False,
+        unsubscribed_at__isnull=True,
+    )
+    for subscriber in subscribers:
+        enqueue_recipient_email(
+            recipient=subscriber.email,
+            event_type="incident.update",
+            dedupe_key=f"{incident.id}:{dedupe_suffix}",
+            payload={
+                "subject": incident.title,
+                "message": message,
+                "incident_id": incident.id,
+            },
+        )
 
 
 class IncidentViewSet(viewsets.ModelViewSet):
@@ -83,11 +108,13 @@ class IncidentViewSet(viewsets.ModelViewSet):
         if request.method == "POST":
             serializer = IncidentUpdateSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
-            IncidentUpdate.objects.create(
+            update = IncidentUpdate.objects.create(
                 incident=incident,
                 created_by=request.user,
                 **serializer.validated_data,
             )
+            if update.notify_subscribers and incident.is_public:
+                _notify_subscribers(incident, update.message, f"update:{update.id}")
             new_stage = serializer.validated_data["stage"]
             incident.stage = new_stage
             update_fields = ["stage", "updated_at"]
@@ -195,6 +222,17 @@ class IncidentViewSet(viewsets.ModelViewSet):
             incident.is_public = True
             incident.published_at = timezone.now()
             incident.save(update_fields=["is_public", "published_at", "updated_at"])
+            IncidentUpdate.objects.create(
+                incident=incident,
+                stage=incident.stage,
+                message=request.data.get("message", "Incident published."),
+                created_by=request.user,
+            )
+            _notify_subscribers(
+                incident,
+                request.data.get("message", "Incident published."),
+                f"published:{int(incident.published_at.timestamp())}",
+            )
         return Response(self.get_serializer(incident).data)
 
     @extend_schema(request=None, responses=IncidentSerializer)
