@@ -12,6 +12,14 @@ function page(load: () => Promise<Record<string, unknown>>, name: string): Pick<
   return { lazy: async () => ({ Component: (await load())[name] as ComponentType }) }
 }
 
+function subscriptionPage(kind: 'confirm' | 'unsubscribe'): Pick<RouteObject, 'lazy'> {
+  return {
+    lazy: async () => {
+      const { SubscriptionResultPage } = await import('./pages/public/SubscriptionResultPage')
+      return { Component: () => <SubscriptionResultPage kind={kind} /> }
+    },
+  }
+}
 
 function Root() {
   return (
@@ -40,6 +48,7 @@ function PublicRoot() {
   )
 }
 
+const publicStatusPage = page(() => import('./pages/public/PublicStatusPage'), 'PublicStatusPage')
 
 /** Old internal URLs (before the app moved under /app) keep working. */
 function LegacyRedirect() {
@@ -67,9 +76,13 @@ const LEGACY_PREFIXES = ['probes', 'episodes', 'incidents', 'status-pages', 'mai
 
 export const router = createBrowserRouter([
   {
+    // The site root is the public status page; the internal app lives under /app.
     element: <PublicRoot />,
     children: [
-      { index: true, element: <Navigate to="/app" replace /> },
+      { index: true, ...publicStatusPage },
+      { path: 'status/:slug', ...publicStatusPage },
+      { path: 'status/subscriptions/confirm/:token', ...subscriptionPage('confirm') },
+      { path: 'status/subscriptions/unsubscribe/:token', ...subscriptionPage('unsubscribe') },
       ...LEGACY_PREFIXES.map((prefix) => ({ path: `${prefix}/*`, element: <LegacyRedirect /> })),
       { path: '*', element: <PublicNotFound /> },
     ],
@@ -90,7 +103,10 @@ export const router = createBrowserRouter([
           { path: 'episodes', ...page(() => import('./pages/episodes/EpisodesPage'), 'EpisodesPage') },
           { path: 'incidents', ...page(() => import('./pages/incidents/IncidentsPage'), 'IncidentsPage') },
           { path: 'incidents/:id', ...page(() => import('./pages/incidents/IncidentDetailPage'), 'IncidentDetailPage') },
+          { path: 'status-pages', ...page(() => import('./pages/statuspages/StatusPagesPage'), 'StatusPagesPage') },
+          { path: 'status-pages/:id', ...page(() => import('./pages/statuspages/StatusPageDetailPage'), 'StatusPageDetailPage') },
           { path: 'maintenances', ...page(() => import('./pages/maintenances/MaintenancesPage'), 'MaintenancesPage') },
+          { path: 'settings/*', ...page(() => import('./pages/settings/SettingsPage'), 'SettingsPage') },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

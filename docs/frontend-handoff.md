@@ -127,6 +127,8 @@ E:/PSQL-Temp/pgsql/bin/pg_ctl.exe -D "E:/PSQL-Temp/data" -l "E:/PSQL-Temp/postgr
 | 可用率 | `{value, display}` | **直接用 `display`**（如 `99.987%`），不要自行四舍五入 |
 | 空数据 | `value: null` | 显示 `—`，不要显示 0% 或 100% |
 
+| `external` | 探测是第三方依赖 | 故障时探测显示故障并带“外部”标记；**不影响**组件状态、`overall_status` 与组件可用率；episode 不计入“未确认”，不能升级或关联事故（API 返回 409 `invalid_state`）；公开页 `external_dependencies[]` 中显示为“非我方故障” |
+
 探测状态颜色建议：UP 绿、PENDING 琥珀、DOWN 红、MAINTENANCE 蓝灰。
 组件状态：operational 绿、degraded 琥珀、partial 橙、major 红、under_maintenance 蓝、unknown 灰、unconfirmed 琥珀描边。
 
@@ -287,6 +289,8 @@ Episode 字段要点：`started_at`（首次失败）、`state_changed_at`（转
 - 未确认异常默认不展示，但组件带 `pending_anomaly=true`，可用于中性文案
 - `incidents` 只含已发布且未解决或 14 天内解决的
 - `maintenances` 为相关探测的近期维护
+- `external_dependencies[]`：`{id, name, status, not_our_fault, since, components}`，第三方探测 DOWN 时直接为 `major_outage`，不受 `show_unconfirmed` 遮罩；组件上的 `external_issue=true` 表示其关联的第三方依赖故障
+- 可用率只统计探测创建之后的时间；创建之前的日子 `value: null`
 
 ### 7.10 管理区（admin）
 

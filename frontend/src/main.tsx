@@ -11,6 +11,9 @@ import './styles/layout.css'
 import './styles/pages.css'
 import './styles/probes.css'
 import './styles/incidents.css'
+import './styles/statuspages.css'
+import './styles/public.css'
+import './styles/settings.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {

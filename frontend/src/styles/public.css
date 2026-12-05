@@ -1,0 +1,770 @@
+/*
+ * Public status page — visual language modelled on incident.io status pages:
+ * white canvas, narrow column, 1px zinc cards, filled status glyphs and a thin
+ * 90-day uptime strip. Palette is scoped here so the internal app keeps its tokens.
+ * Tone classes use a `pt-` prefix so they never collide with the app-wide `tone-*` chips.
+ * Status hues come in two sets: base colours for glyphs/bars (non-text, ≥3:1) and
+ * darker *-text variants for words (≥4.5:1 on white and on their tinted chips).
+ */
+.pub-frame {
+  min-height: 100vh;
+  background: #f6f6f7;
+  color: #161618;
+}
+
+.pub-container {
+  max-width: 718px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+}
+
+.pub {
+  --pub-text: #161618;
+  --pub-muted: #5f5f67;
+  --pub-faint: #6f6f78;
+  --pub-border: #e4e4e7;
+  --pub-divider: #f0f0f2;
+  --pub-empty: #f2f2f4;
+  --pub-ok: #24c19a;
+  --pub-ok-text: #0e7a5f;
+  --pub-ok-soft: #e2f8f1;
+  --pub-warn: #fbbf24;
+  --pub-warn-text: #8a5a00;
+  --pub-warn-soft: #fef6dc;
+  --pub-partial: #f97316;
+  --pub-partial-text: #c03d0a;
+  --pub-partial-soft: #ffeedf;
+  --pub-down: #ef4444;
+  --pub-down-text: #c8261f;
+  --pub-down-soft: #fdeaea;
+  --pub-maint: #3b82f6;
+  --pub-maint-text: #1f5fd1;
+  --pub-maint-soft: #e6effe;
+  --pub-unknown: #8e8e96;
+  --pub-unknown-soft: #ededef;
+
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--pub-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pub p {
+  margin: 0;
+}
+
+/* ---------- Header ---------- */
+.pub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 34px;
+}
+
+.pub-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pub-logo {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #7b7be8, #5b5bd6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  flex: none;
+}
+
+.pub-name {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #161618;
+  border-radius: 6px;
+  background: #29292f;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+
+.pub-btn:hover:not(:disabled) {
+  background: #161618;
+}
+
+.pub-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pub-btn-secondary {
+  border-color: #cacace;
+  background: #fff;
+  color: var(--pub-text, #161618);
+}
+
+.pub-btn-secondary:hover:not(:disabled) {
+  background: #f7f7f8;
+}
+
+.pub-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- Glyphs & tones ---------- */
+/* Text tones (labels, stage chips). */
+.pub .pt-ok {
+  color: var(--pub-ok-text);
+}
+
+.pub .pt-warn {
+  color: var(--pub-warn-text);
+}
+
+.pub .pt-partial {
+  color: var(--pub-partial-text);
+}
+
+.pub .pt-down {
+  color: var(--pub-down-text);
+}
+
+.pub .pt-maint {
+  color: var(--pub-maint-text);
+}
+
+.pub .pt-unknown,
+.pub .pt-muted {
+  color: var(--pub-muted);
+}
+
+.pub .pub-banner,
+.pub .pub-incident {
+  color: var(--pub-text);
+}
+
+/* Graphic tones (filled glyphs, icons). */
+.pub-glyph {
+  flex: none;
+}
+
+.pub .pub-glyph.pt-ok {
+  color: var(--pub-ok);
+}
+
+.pub .pub-glyph.pt-warn {
+  color: var(--pub-warn);
+}
+
+.pub .pub-glyph.pt-partial {
+  color: var(--pub-partial);
+}
+
+.pub .pub-glyph.pt-down {
+  color: var(--pub-down);
+}
+
+.pub .pub-glyph.pt-maint,
+.pub .pub-glyph-icon.pt-maint {
+  color: var(--pub-maint);
+}
+
+.pub .pub-glyph.pt-unknown {
+  color: var(--pub-unknown);
+}
+
+.pub-glyph-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--pub-faint);
+}
+
+/* ---------- Notices (stale, node down, refresh failed) ---------- */
+.pub-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #f3dfa8;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #8a5a00;
+  font-size: 13px;
+}
+
+.pub-notice svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+/* ---------- Overall banner ---------- */
+.pub-banner {
+  --banner: var(--pub-ok);
+  --banner-soft: var(--pub-ok-soft);
+  overflow: hidden;
+  border: 1px solid var(--banner);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.pub-banner.pt-warn {
+  --banner: var(--pub-warn);
+  --banner-soft: var(--pub-warn-soft);
+}
+
+.pub-banner.pt-partial {
+  --banner: var(--pub-partial);
+  --banner-soft: var(--pub-partial-soft);
+}
+
+.pub-banner.pt-down {
+  --banner: var(--pub-down);
+  --banner-soft: var(--pub-down-soft);
+}
+
+.pub-banner.pt-maint {
+  --banner: var(--pub-maint);
+  --banner-soft: var(--pub-maint-soft);
+}
+
+/* Unknown is never dressed as healthy: grey, dashed. */
+.pub-banner.pt-unknown {
+  --banner: var(--pub-unknown);
+  --banner-soft: var(--pub-unknown-soft);
+  border-style: dashed;
+}
+
+.pub-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--banner-soft);
+  color: var(--banner);
+}
+
+.pub-banner-title {
+  color: var(--pub-text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.pub-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: #fff;
+}
+
+.pub-banner-external {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--pub-muted);
+  font-size: 13px;
+}
+
+.pub-banner-external svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+}
+
+/* ---------- Cards & rows ---------- */
+.pub-card {
+  border: 1px solid var(--pub-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.pub-card-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--pub-divider);
+}
+
+.pub-card-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.pub-card-sub {
+  color: var(--pub-faint);
+  font-size: 14px;
+}
+
+.pub-group {
+  padding: 10px 16px 0;
+  color: var(--pub-faint);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pub-row {
+  padding: 14px 16px;
+  border-top: 1px solid var(--pub-divider);
+}
+
+.pub-card-head + .pub-row,
+.pub-card-head + div > .pub-row:first-child,
+.pub-group + .pub-row {
+  border-top: none;
+}
+
+.pub-row-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--pub-muted);
+}
+
+.pub-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pub-row-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pub-row-status {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pub-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pub-row-uptime {
+  margin-left: auto;
+  color: var(--pub-faint);
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pub-row-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px !important;
+  padding-left: 24px;
+  color: var(--pub-muted);
+  font-size: 13px;
+}
+
+.pub-row-note svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.pub-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pub-nof {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--pub-border);
+  border-radius: 999px;
+  background: #fafafa;
+  color: var(--pub-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ---------- Uptime strip ---------- */
+.pub-bars-wrap {
+  position: relative;
+  margin-top: 10px;
+}
+
+.pub-bars {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+}
+
+.pub-bar {
+  flex: 1;
+  min-width: 1px;
+  border-radius: 1.5px;
+  background: var(--pub-ok);
+  transition: opacity 120ms var(--ease);
+}
+
+.pub-bars:hover .pub-bar {
+  opacity: 0.6;
+}
+
+.pub-bars .pub-bar:hover {
+  opacity: 1;
+}
+
+.pub-bar.bar-none {
+  background: var(--pub-empty);
+}
+
+.pub-bar.bar-warn {
+  background: var(--pub-warn);
+}
+
+.pub-bar.bar-down {
+  background: var(--pub-down);
+}
+
+.pub-bar-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  z-index: 5;
+  min-width: 200px;
+  padding: 10px 12px;
+  border: 1px solid var(--pub-border);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 24px -6px rgba(16, 24, 40, 0.16);
+  pointer-events: none;
+  animation: fade-in 120ms var(--ease);
+}
+
+.pub-bar-card-date {
+  margin-bottom: 6px;
+  color: var(--pub-faint);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.pub-bar-card-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pub-muted);
+  white-space: nowrap;
+}
+
+.pub-bar-card-meta {
+  margin-top: 4px;
+  padding-left: 22px;
+  color: var(--pub-faint);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Incidents ---------- */
+.pub-incident {
+  --stage: var(--pub-down);
+  padding: 16px;
+  border: 1px solid var(--pub-border);
+  border-left: 3px solid var(--stage);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.pub-incident.pt-partial {
+  --stage: var(--pub-partial);
+}
+
+.pub-incident.pt-maint {
+  --stage: var(--pub-maint);
+}
+
+.pub-incident.pt-ok {
+  --stage: var(--pub-ok);
+}
+
+.pub-incident-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pub-incident-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.pub-stage {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, #fff);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pub-incident-meta {
+  margin-top: 2px !important;
+  color: var(--pub-faint);
+  font-size: 13px;
+}
+
+.pub-updates {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pub-update {
+  position: relative;
+  padding: 0 0 14px 16px;
+  border-left: 1px solid var(--pub-divider);
+}
+
+.pub-update:last-child {
+  padding-bottom: 0;
+}
+
+.pub-update::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pub-border);
+}
+
+.pub-update:first-child::before {
+  background: var(--stage);
+}
+
+.pub-update-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pub-faint);
+  font-size: 13px;
+}
+
+.pub-stage-text {
+  font-weight: 500;
+}
+
+.pub-update-body {
+  margin-top: 2px !important;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Subscribe ---------- */
+.pub-subscribe {
+  position: relative;
+}
+
+.pub-subscribe-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 340px;
+  padding: 16px;
+  border: 1px solid var(--pub-border, #e4e4e7);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 32px -8px rgba(16, 24, 40, 0.18);
+  animation: fade-in 140ms var(--ease);
+}
+
+.pub-subscribe-title {
+  font-weight: 500;
+}
+
+.pub-subscribe-panel .muted {
+  color: #5f5f67;
+  font-size: 13px;
+}
+
+.pub-subscribe-panel .input:focus {
+  border-color: #161618;
+  box-shadow: 0 0 0 3px rgba(22, 22, 24, 0.12);
+}
+
+/* ---------- Footer ---------- */
+.pub-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 24px;
+  color: #6f6f78;
+  font-size: 13px;
+  text-align: center;
+}
+
+.pub-powered {
+  margin-top: 12px !important;
+  font-size: 14px;
+}
+
+.pub-powered b {
+  color: #3f3f46;
+  font-weight: 600;
+}
+
+/* ---------- Failure & subscription result cards ---------- */
+.pub-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 48px;
+  padding: 40px 28px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.pub-failure-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border: 1px dashed #8e8e96;
+  border-radius: 50%;
+  color: #5f5f67;
+}
+
+.pub-failure-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.pub-failure-icon.is-success {
+  border: none;
+  background: #e2f8f1;
+  color: #24c19a;
+}
+
+.pub-failure-icon.is-danger {
+  border: none;
+  background: #fdeaea;
+  color: #ef4444;
+}
+
+.pub-failure-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.pub-failure-desc {
+  max-width: 420px;
+  color: #5f5f67;
+  font-size: 14px;
+}
+
+.pub-failure-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px dashed #8e8e96;
+  border-radius: 999px;
+  color: #5f5f67;
+  font-size: 12.5px;
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 560px) {
+  .pub-container {
+    padding: 20px 14px 40px;
+  }
+
+  .pub {
+    gap: 18px;
+  }
+
+  .pub-subscribe-panel {
+    width: min(340px, calc(100vw - 28px));
+  }
+
+  .pub-row-head {
+    flex-wrap: wrap;
+  }
+
+  .pub-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pub-row-uptime {
+    flex-basis: 100%;
+    margin-left: 24px;
+    font-size: 13px;
+  }
+
+  .pub-bar {
+    border-radius: 1px;
+  }
+
+  .pub-bars {
+    gap: 1px;
+  }
+}
