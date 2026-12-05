@@ -466,6 +466,7 @@ EOF
 | 报 `password authentication failed for user "axolotl"` | 没有读到 `.env`，退回了开发默认值：确认 `/www/server/Axolotl-Status/.env` 存在且当前用户可读；早于 `.env` 自动加载的版本需先 `set -a; . .env; set +a` |
 | Python 探测安装依赖失败 | 服务器出网、pip 源、`ScriptVersion.install_error`、worker 日志 |
 | 迁移报错 | 备份后重试；确认数据库用户是 owner |
+| 探测因配置错误留下了错误的故障记录 | 修正配置后执行 `sudo -u axolotl-status backend/.venv/bin/python backend/manage.py reset_probe <探测ID>` 预览，再加 `--yes` 执行：清空该探测的心跳、汇总与 episode，监测从此刻重新开始，此前时间显示为无数据 |
 | 权限拒绝写 `/var/lib/axolotl-status` | `chown -R axolotl-status:axolotl-status /var/lib/axolotl-status` |
 | 证书申请失败 | 80 端口 ACME location、DNS、防火墙；`certbot` 日志 |
 
