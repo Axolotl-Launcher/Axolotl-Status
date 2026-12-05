@@ -160,3 +160,25 @@ def test_push_confirms_failure_and_creates_episode(push_probe):
     assert probe.status == Status.DOWN
     assert episode.cause_error_class == "none"
     assert episode.started_at == started
+
+
+def test_probe_secret_write_list_and_delete():
+    from tests.test_incidents import editor_client
+
+    client = editor_client()
+    probe = client.post(
+        "/api/v1/probes",
+        {"name": "db", "type": "postgres", "options": {"hostname": "db.test", "port": 5432}},
+        format="json",
+    ).json()
+    base = f"/api/v1/probes/{probe['id']}/secrets"
+
+    # PUT and DELETE share the URL; PUT must not be shadowed by the DELETE route.
+    written = client.put(f"{base}/db_password", {"value": "s3cret"}, format="json")
+    assert written.status_code == 204, written.content
+    listed = client.get(base).json()
+    assert [item["key"] for item in listed] == ["db_password"]
+    assert "s3cret" not in str(listed)
+
+    assert client.delete(f"{base}/db_password").status_code == 204
+    assert client.get(base).json() == []

@@ -255,11 +255,13 @@ class ProbeViewSet(viewsets.ModelViewSet):
         versions = probe.script_versions.order_by("-version")
         return Response(ScriptVersionSerializer(versions, many=True).data)
 
+    # Same URL as script_versions: a second @action with an identical url_path
+    # registers a duplicate route that is never reached (GET then answers 405).
     @extend_schema(
         request=ScriptVersionCreateSerializer,
         responses={201: ScriptVersionSerializer},
     )
-    @action(detail=True, methods=["post"], url_path="script-versions")
+    @script_versions.mapping.post
     def create_script_version(self, request, pk=None):
         probe = self.get_object()
         if probe.type != ProbeType.PYTHON:
@@ -571,11 +573,7 @@ class ProbeViewSet(viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=None, responses={204: None})
-    @action(
-        detail=True,
-        methods=["delete"],
-        url_path=r"secrets/(?P<key>[a-z0-9_]+)",
-    )
+    @set_secret.mapping.delete
     def delete_secret(self, request, pk=None, key=None):
         probe = self.get_object()
         ProbeSecret.objects.filter(probe=probe, key=key).delete()

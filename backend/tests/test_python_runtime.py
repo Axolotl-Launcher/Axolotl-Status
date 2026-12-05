@@ -176,9 +176,27 @@ def test_script_versions_api_create_and_rollback():
     probe.refresh_from_db()
     assert probe.current_script_version == 2
 
+    # GET and POST share the URL; GET must not be shadowed by the POST route.
+    listed = client.get(f"/api/v1/probes/{probe.id}/script-versions")
+    assert listed.status_code == 200, listed.content
+    assert [item["version"] for item in listed.json()] == [2, 1]
+
     rollback = client.post(
         f"/api/v1/probes/{probe.id}/script-versions/1/rollback", {}, format="json"
     )
     assert rollback.status_code == 200
     probe.refresh_from_db()
     assert probe.current_script_version == 1
+
+
+def test_editor_cannot_create_script_versions_but_can_list_them():
+    from tests.test_incidents import editor_client
+
+    probe = Probe.objects.create(name="python-acl", type=ProbeType.PYTHON, interval=60, options={})
+    client = editor_client()
+
+    assert client.get(f"/api/v1/probes/{probe.id}/script-versions").status_code == 200
+    created = client.post(
+        f"/api/v1/probes/{probe.id}/script-versions", {"source": SOURCE_OK}, format="json"
+    )
+    assert created.status_code == 403
