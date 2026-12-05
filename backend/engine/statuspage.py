@@ -7,6 +7,7 @@ import os
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dt_time
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.db.models import Q
@@ -126,11 +127,29 @@ def component_availability(component, start, end) -> dict:
     return {"value": worst, "display": f"{worst * 100:.3f}%"}
 
 
+def _page_zone(name: str):
+    try:
+        return ZoneInfo(name or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        return UTC
+
+
+def _local_midnight(day: date, zone) -> datetime:
+    """Start of ``day`` in ``zone``, as UTC so differences are real elapsed time."""
+    return datetime.combine(day, dt_time.min, tzinfo=zone).astimezone(UTC)
+
+
 def daily_bars(component, days: int = 90, now=None) -> list[dict]:
+    """One bar per calendar day in the status page's timezone, oldest first.
+
+    The last bar is "today" for page visitors; using UTC days made the bar of
+    the previous date absorb today's data until 00:00 UTC.
+    """
     now = now or timezone.now()
-    end_day = now.astimezone(UTC).date()
+    zone = _page_zone(component.page.timezone)
+    end_day = now.astimezone(zone).date()
     start_day = end_day - timedelta(days=days - 1)
-    start = datetime.combine(start_day, dt_time.min, tzinfo=UTC)
+    start = _local_midnight(start_day, zone)
 
     probe_ids = _uptime_probe_ids(component)
     # Days before a probe existed have no data rather than counting as uptime.
@@ -163,13 +182,14 @@ def daily_bars(component, days: int = 90, now=None) -> list[dict]:
         incident__started_at__gte=start,
         incident__started_at__lt=now,
     ).values_list("incident__started_at", flat=True):
-        incident_days.add(started_at.date())
+        incident_days.add(started_at.astimezone(zone).date())
 
     bars: list[dict] = []
     for offset in range(days):
         day = start_day + timedelta(days=offset)
-        day_start = datetime.combine(day, dt_time.min, tzinfo=UTC)
-        day_end = min(day_start + timedelta(days=1), now)
+        day_start = _local_midnight(day, zone)
+        # Next local midnight, not +24h: DST days are 23 or 25 hours long.
+        day_end = min(_local_midnight(day + timedelta(days=1), zone), now)
         values: list[float] = []
         for probe_id in probe_ids:
             observed_from = max(day_start, created.get(probe_id, day_start))

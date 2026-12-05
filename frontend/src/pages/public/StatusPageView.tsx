@@ -2,7 +2,7 @@ import { CalendarClock, CircleHelp, ExternalLink, WifiOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { ComponentStatus, ExternalDependency, PageSnapshot, SnapshotComponent, SnapshotIncident, SnapshotMaintenance, UptimeBar } from '../../api/types'
 import { useNow } from '../../components/TimeAgo'
-import { formatDateTime, formatRelative, parseDate } from '../../lib/format'
+import { formatCalendarDate, formatDateTime, formatRelative, parseDate } from '../../lib/format'
 import { componentStatusMeta, OVERALL_HEADLINE, STAGE } from '../../lib/status'
 import { BrandLogo, PoweredBy } from '../../components/BrandLogo'
 
@@ -137,7 +137,7 @@ export function StatusPageView({ snapshot, headerAction, notice }: StatusPageVie
       <section className="pub-card">
         <div className="pub-card-head">
           <h2 className="pub-card-title">系统状态</h2>
-          <BarRange components={snapshot.components} timeZone={tz} />
+          <BarRange components={snapshot.components} />
         </div>
         {snapshot.components.length === 0 ? (
           <div className="pub-row pub-row-empty">
@@ -145,7 +145,7 @@ export function StatusPageView({ snapshot, headerAction, notice }: StatusPageVie
             此状态页尚未配置任何组件，当前状态未知。
           </div>
         ) : (
-          <ComponentList components={snapshot.components} timeZone={tz} />
+          <ComponentList components={snapshot.components} />
         )}
       </section>
 
@@ -200,10 +200,10 @@ function OverallBanner({ snapshot, activeCount, externalDown }: { snapshot: Page
   )
 }
 
-function BarRange({ components, timeZone }: { components: SnapshotComponent[]; timeZone: string }) {
+function BarRange({ components }: { components: SnapshotComponent[] }) {
   const bars = components.find((component) => component.daily_bars.length > 0)?.daily_bars
   if (!bars) return null
-  const month = (date: string) => new Intl.DateTimeFormat('zh-CN', { timeZone, year: 'numeric', month: 'long' }).format(new Date(`${date}T12:00:00Z`))
+  const month = (day: string) => formatCalendarDate(day, { year: 'numeric', month: 'long' })
   return (
     <span className="pub-card-sub">
       {month(bars[0].date)} – {month(bars[bars.length - 1].date)}
@@ -211,7 +211,7 @@ function BarRange({ components, timeZone }: { components: SnapshotComponent[]; t
   )
 }
 
-function ComponentList({ components, timeZone }: { components: SnapshotComponent[]; timeZone: string }) {
+function ComponentList({ components }: { components: SnapshotComponent[] }) {
   // Preserve snapshot order; components sharing a group render under one heading.
   const groups: Array<{ name: string | null; items: SnapshotComponent[] }> = []
   for (const component of components) {
@@ -225,7 +225,7 @@ function ComponentList({ components, timeZone }: { components: SnapshotComponent
         <div key={`${group.name ?? 'none'}-${index}`}>
           {group.name && <div className="pub-group">{group.name}</div>}
           {group.items.map((component) => (
-            <ComponentRow key={component.id} component={component} timeZone={timeZone} />
+            <ComponentRow key={component.id} component={component} />
           ))}
         </div>
       ))}
@@ -233,7 +233,7 @@ function ComponentList({ components, timeZone }: { components: SnapshotComponent
   )
 }
 
-function ComponentRow({ component, timeZone }: { component: SnapshotComponent; timeZone: string }) {
+function ComponentRow({ component }: { component: SnapshotComponent }) {
   const meta = componentStatusMeta(component.status)
   const tone = TONE[component.status] ?? 'unknown'
   const uptime = component.uptime_90d?.value == null ? '—' : component.uptime_90d.display
@@ -251,9 +251,18 @@ function ComponentRow({ component, timeZone }: { component: SnapshotComponent; t
           受第三方服务异常影响
         </p>
       )}
-      {component.show_uptime && component.daily_bars.length > 0 && <DailyBars bars={component.daily_bars} timeZone={timeZone} />}
+      {component.show_uptime && component.daily_bars.length > 0 && <DailyBars bars={component.daily_bars} />}
     </div>
   )
+}
+
+/** Hover-card headline for one day; the exact figure is shown below it. */
+function dayLabel(bar: UptimeBar): string {
+  if (bar.incidents) return '当天有公开事故'
+  const value = bar.availability.value ?? 1
+  if (value >= 0.999) return '无事故'
+  if (value === 0) return '全天不可用'
+  return '部分时段不可用'
 }
 
 function barTone(bar: UptimeBar): string {
@@ -265,10 +274,10 @@ function barTone(bar: UptimeBar): string {
 }
 
 /** 90 daily bars with a hover card, like incident.io's uptime strip. */
-function DailyBars({ bars, timeZone }: { bars: UptimeBar[]; timeZone: string }) {
+function DailyBars({ bars }: { bars: UptimeBar[] }) {
   const [hover, setHover] = useState<number | null>(null)
   const current = hover === null ? null : bars[hover]
-  const date = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone, year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(`${value}T12:00:00Z`))
+  const date = (day: string) => formatCalendarDate(day, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
   // Keep the card inside the strip: anchor left/right edges near the ends.
   const ratio = hover === null ? 0 : (hover + 0.5) / bars.length
   const position = ratio < 0.2 ? { left: `${ratio * 100}%`, transform: 'translateX(-12px)' } : ratio > 0.8 ? { left: `${ratio * 100}%`, transform: 'translateX(calc(-100% + 12px))' } : { left: `${ratio * 100}%`, transform: 'translateX(-50%)' }
@@ -293,7 +302,7 @@ function DailyBars({ bars, timeZone }: { bars: UptimeBar[]; timeZone: string }) 
             <>
               <div className="pub-bar-card-line">
                 <StatusGlyph status={current.incidents ? 'degraded_performance' : barTone(current) === 'ok' ? 'operational' : barTone(current) === 'down' ? 'major_outage' : 'degraded_performance'} size={14} />
-                {current.incidents ? '当天有公开事故' : barTone(current) === 'ok' ? '无事故' : '部分时段不可用'}
+                {dayLabel(current)}
               </div>
               <div className="pub-bar-card-meta">可用率 {current.availability.display}</div>
             </>
@@ -338,7 +347,7 @@ function ExternalCard({ dependencies, timeZone }: { dependencies: ExternalDepend
                 {dep.components.length > 0 && <> · 可能影响：{dep.components.join('、')}</>}
               </p>
             )}
-            {bars.length > 0 && <DailyBars bars={bars} timeZone={timeZone} />}
+            {bars.length > 0 && <DailyBars bars={bars} />}
           </div>
         )
       })}

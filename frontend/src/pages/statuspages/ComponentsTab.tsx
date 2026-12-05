@@ -93,7 +93,7 @@ export function ComponentsTab({ pageId, timeZone, canWrite }: { pageId: number; 
                     <ComponentStatusPill status={component.status} />
                     {component.manual_override && <ManualMarker component={component} timeZone={timeZone} />}
                   </td>
-                  <td className="sp-uptime-cell">{component.show_uptime ? <ComponentUptime id={component.id} timeZone={timeZone} /> : <span className="faint">公开页不展示</span>}</td>
+                  <td className="sp-uptime-cell">{component.show_uptime ? <ComponentUptime id={component.id} /> : <span className="faint">公开页不展示</span>}</td>
                   <td className="num" style={{ width: 56 }}>
                     <ActionMenu
                       actions={[
@@ -156,9 +156,9 @@ function ManualMarker({ component, timeZone }: { component: StatusComponent; tim
   )
 }
 
-function ComponentUptime({ id, timeZone }: { id: number; timeZone: string }) {
+function ComponentUptime({ id }: { id: number }) {
   const uptime = useQuery({ queryKey: keys.componentSub(id, 'uptime'), queryFn: ({ signal }) => fetchers.componentUptime(id, { signal }), staleTime: 5 * 60_000 })
   if (uptime.isPending) return <div className="skeleton" style={{ height: 22 }} />
   if (uptime.isError) return <span className="faint">无法加载</span>
-  return <UptimeBars bars={uptime.data.bars} timeZone={timeZone} />
+  return <UptimeBars bars={uptime.data.bars} />
 }

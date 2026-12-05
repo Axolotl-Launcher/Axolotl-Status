@@ -13,6 +13,7 @@ from apps.statuspage.models import Component, Page, Snapshot, Subscriber
 from apps.statuspage.views import CONFIRM_SALT
 from engine.statuspage import (
     build_page_payload,
+    daily_bars,
     derive_component_status,
     generate_snapshots,
     read_snapshot_file,
@@ -147,3 +148,57 @@ def test_subscriptions_are_allowed_by_default():
     page = make_page(slug="sub")
     assert page.allow_subscriptions is True
     assert build_page_payload(page)["page"]["allow_subscriptions"] is True
+
+
+def _uptime_component(page, created_at):
+    probe = Probe.objects.create(
+        name=f"tz-{page.slug}", type=ProbeType.HTTP, interval=60, options={"url": "https://tz.test"}
+    )
+    Probe.objects.filter(pk=probe.pk).update(created_at=created_at)
+    component = make_component(page, show_uptime=True)
+    component.probes.add(probe)
+    return component, probe
+
+
+def _down(probe, start, end):
+    Episode.objects.create(
+        probe=probe,
+        state=EpisodeState.CLOSED,
+        started_at=start,
+        state_changed_at=start,
+        ended_at=end,
+        cause_error_class="timeout",
+    )
+
+
+def test_daily_bars_use_the_page_timezone():
+    from datetime import UTC, datetime
+
+    page = make_page(slug="tz-sh", timezone="Asia/Shanghai")
+    # 2026-12-05 17:19 UTC is already 2026-12-06 01:19 in Shanghai.
+    now = datetime(2026, 12, 5, 17, 19, tzinfo=UTC)
+    component, probe = _uptime_component(page, datetime(2026, 12, 1, tzinfo=UTC))
+    _down(
+        probe, datetime(2026, 12, 5, 16, 30, tzinfo=UTC), datetime(2026, 12, 5, 17, 0, tzinfo=UTC)
+    )
+
+    bars = daily_bars(component, days=2, now=now)
+
+    assert [bar["date"] for bar in bars] == ["2026-12-05", "2026-12-06"]
+    assert bars[0]["availability"]["value"] == 1.0  # Shanghai Dec 5 had no downtime
+    # Dec 6 so far: 79 minutes observed, 30 of them down.
+    assert bars[1]["availability"]["value"] == pytest.approx(1 - 30 / 79, abs=0.001)
+
+
+def test_daily_bars_handle_a_25_hour_dst_day():
+    from datetime import UTC, datetime
+
+    page = make_page(slug="tz-ny", timezone="America/New_York")
+    # DST ends on 2026-11-01 in New York: that local day lasts 25 hours.
+    now = datetime(2026, 11, 2, 12, tzinfo=UTC)
+    component, probe = _uptime_component(page, datetime(2026, 10, 1, tzinfo=UTC))
+    _down(probe, datetime(2026, 11, 1, 15, tzinfo=UTC), datetime(2026, 11, 1, 16, tzinfo=UTC))
+
+    bars = {bar["date"]: bar["availability"]["value"] for bar in daily_bars(component, 3, now)}
+
+    assert bars["2026-11-01"] == pytest.approx(1 - 1 / 25, abs=0.001)

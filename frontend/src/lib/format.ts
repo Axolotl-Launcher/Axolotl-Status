@@ -45,6 +45,17 @@ export function formatDate(value: string | null | undefined, timeZone?: string):
   return new Intl.DateTimeFormat('zh-CN', { timeZone, year: 'numeric', month: 'long', day: 'numeric' }).format(date)
 }
 
+/**
+ * Format a calendar date such as `2026-12-06` (uptime bars). It is already a day
+ * in the page's timezone, so it is rendered as-is in UTC; converting it again
+ * would shift it by a day for zones far from UTC.
+ */
+export function formatCalendarDate(day: string, options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' }): string {
+  const [y, m, d] = day.split('-').map(Number)
+  if (!y || !m || !d) return day
+  return new Intl.DateTimeFormat('zh-CN', { ...options, timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)))
+}
+
 export function formatRelative(value: string | null | undefined, now = Date.now()): string {
   const date = parseDate(value)
   if (!date) return '—'
