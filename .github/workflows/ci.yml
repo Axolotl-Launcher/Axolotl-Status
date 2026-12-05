@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: axolotl
+          POSTGRES_USER: axolotl
+          POSTGRES_PASSWORD: axolotl
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U axolotl -d axolotl"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://axolotl:axolotl@127.0.0.1:5432/axolotl
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        working-directory: backend
+        run: uv sync --frozen
+      - name: Lint
+        working-directory: backend
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: System check
+        working-directory: backend
+        run: uv run python manage.py check
+      - name: Migrations
+        working-directory: backend
+        run: uv run python manage.py migrate
+      - name: Tests
+        working-directory: backend
+        run: uv run pytest -q

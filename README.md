@@ -59,7 +59,20 @@ make test         # pytest
 make check        # django system checks (dev settings)
 make migrate      # apply migrations
 make worker       # run the probe worker
-make housekeeping # run rollups, partitions and retention
+make housekeeping # run rollups, partitions, snapshots and retention
+```
+
+## Containers
+
+`docker-compose.yml` runs PostgreSQL, the web API, the probe worker, the
+housekeeping process and nginx. The public status page JSON is served directly
+from the snapshot volume; the API remains the fallback.
+
+```bash
+cp backend/.env.example .env   # set secrets, keep DATABASE_URL pointing at postgres
+docker compose up --build -d
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py createsuperuser
 ```
 
 ## Configuration

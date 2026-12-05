@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: axolotl
+      POSTGRES_USER: axolotl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-axolotl}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U axolotl -d axolotl"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
+    volumes:
+      - axolotl_data:/var/lib/axolotl
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  probe_worker:
+    build: ./backend
+    command: ["python", "manage.py", "probe_worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
+    volumes:
+      - axolotl_data:/var/lib/axolotl
+    cap_add:
+      - NET_RAW
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  housekeeping:
+    build: ./backend
+    command: ["python", "manage.py", "housekeeping"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
+    volumes:
+      - axolotl_data:/var/lib/axolotl
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - axolotl_data:/var/lib/axolotl:ro
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  axolotl_data:
