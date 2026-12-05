@@ -3,17 +3,29 @@
 from apps.probes.enums import ProbeType
 
 from .base import ExecContext, ExecutionResult, Executor
+from .database import DatabaseExecutor
+from .dns import DnsExecutor
 from .http import HttpExecutor
+from .port import PortExecutor
+from .tls import TlsExecutor
 
 HTTP_TYPES = {ProbeType.HTTP, ProbeType.KEYWORD, ProbeType.JSON_QUERY}
 
-_http_executor = HttpExecutor()
+_EXECUTORS: dict[str, Executor] = {
+    ProbeType.HTTP: HttpExecutor(),
+    ProbeType.KEYWORD: HttpExecutor(),
+    ProbeType.JSON_QUERY: HttpExecutor(),
+    ProbeType.PORT: PortExecutor(),
+    ProbeType.DNS: DnsExecutor(),
+    ProbeType.TLS: TlsExecutor(),
+    ProbeType.POSTGRES: DatabaseExecutor(),
+    ProbeType.MYSQL: DatabaseExecutor(),
+    ProbeType.REDIS: DatabaseExecutor(),
+}
 
 
 def get_executor(probe_type: str) -> Executor | None:
-    if probe_type in HTTP_TYPES:
-        return _http_executor
-    return None
+    return _EXECUTORS.get(probe_type)
 
 
 __all__ = ["ExecContext", "ExecutionResult", "Executor", "get_executor"]
