@@ -91,7 +91,7 @@ def parse_database_url(url: str) -> dict:
 
 DATABASES = {
     "default": parse_database_url(
-        env("DATABASE_URL", "postgres://axolotl:axolotl@localhost:5432/axolotl")
+        env("DATABASE_URL", "postgres://axolotl:axolotl@127.0.0.1:5432/axolotl")
     )
 }
 
