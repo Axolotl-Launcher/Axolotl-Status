@@ -5,7 +5,7 @@ Description=Axolotl Status frontend (Node)
 Documentation=file:///www/server/Axolotl-Status/docs/deployment-linux.md
 After=network-online.target
 Wants=network-online.target
-PartOf=axolotl.target
+PartOf=axolotl-status.target
 
 [Service]
 Type=simple
@@ -31,4 +31,4 @@ ReadWritePaths=/var/lib/axolotl-status
 LimitNOFILE=65535
 
 [Install]
-WantedBy=axolotl.target
+WantedBy=axolotl-status.target

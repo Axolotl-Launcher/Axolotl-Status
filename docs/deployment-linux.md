@@ -225,11 +225,11 @@ sudo -u axolotl-status bash -c '
 sudo cp /www/server/Axolotl-Status/deploy/systemd/axolotl-web.service \
         /www/server/Axolotl-Status/deploy/systemd/axolotl-worker.service \
         /www/server/Axolotl-Status/deploy/systemd/axolotl-housekeeping.service \
-        /www/server/Axolotl-Status/deploy/systemd/axolotl.target \
+        /www/server/Axolotl-Status/deploy/systemd/axolotl-status.target \
         /etc/systemd/system/
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now axolotl.target
+sudo systemctl enable --now axolotl-status.target
 
 sudo systemctl status axolotl-web axolotl-worker axolotl-housekeeping --no-pager
 sudo journalctl -u axolotl-web -n 50 --no-pager
@@ -281,15 +281,19 @@ curl -fsSL https://rpm.nodesource.com/setup_22.x | sudo -E bash -
 sudo dnf install -y nodejs
 ```
 
-构建（首次部署与每次更新都执行）：
+构建（首次部署与每次更新都执行）。当前服务器的 Node/npm 在 root 的 nvm 下
+（`/root/.nvm`），`axolotl-status` 用户无法访问，因此用 root 构建后把产物属主改为服务用户：
 
 ```bash
-sudo -u axolotl-status bash -c '
-  cd /www/server/Axolotl-Status/frontend
-  npm ci
-  npm run build
-'
+cd /www/server/Axolotl-Status/frontend
+npm ci
+VITE_DEFAULT_STATUS_SLUG=public npm run build
+sudo chown -R axolotl-status:axolotl-status node_modules dist
+sudo chmod -R a+rX dist
 ```
+
+如果你用 NodeSource 把 Node 安装到了系统级（`/usr/bin/npm`），也可以继续用
+`sudo -u axolotl-status` 构建，二者等价。
 
 - 产物在 `/www/server/Axolotl-Status/frontend/dist`，nginx `root` 已指向该目录。
 - `npm ci` 使用 `package-lock.json`，不要用 `npm install`。
@@ -298,15 +302,14 @@ sudo -u axolotl-status bash -c '
   或者直接在后台创建一个 slug 为 `public` 的公开状态页。
 - API base 默认是相对路径 `/api`（`VITE_API_BASE` 不设置），与后端同源，Cookie/CSRF 无需额外配置。
 - 静态 SPA **不需要 systemd 单元**：nginx 直接读取 `dist`。只有 SSR 前端才需要下面的单元。
-- 确保 nginx 用户可读：构建用户是 `axolotl-status`，默认 755/644 即可；若权限异常执行
-  `sudo chmod -R a+rX /www/server/Axolotl-Status/frontend/dist`。
+- 确保 nginx 用户可读：`sudo chmod -R a+rX /www/server/Axolotl-Status/frontend/dist`。
 
 ### 9.2 SSR / Node 服务
 
 ```bash
 # 安装 Node 20+ 后，在 frontend 目录构建，例如 Nuxt：
 cd /www/server/Axolotl-Status/frontend
-sudo -u axolotl-status npm ci && sudo -u axolotl-status npm run build
+npm ci && npm run build && sudo chown -R axolotl-status:axolotl-status .output node_modules
 
 sudo cp /www/server/Axolotl-Status/deploy/systemd/axolotl-frontend.service.example \
         /etc/systemd/system/axolotl-frontend.service
@@ -411,8 +414,14 @@ sudo -u axolotl-status bash -c '
   .venv/bin/python manage.py migrate
   .venv/bin/python manage.py collectstatic --noinput
 '
+
+cd /www/server/Axolotl-Status/frontend
+npm ci
+VITE_DEFAULT_STATUS_SLUG=public npm run build
+sudo chown -R axolotl-status:axolotl-status node_modules dist
+
 sudo systemctl restart axolotl-web axolotl-worker axolotl-housekeeping
-sudo systemctl status axolotl.target --no-pager
+sudo systemctl status axolotl-status.target --no-pager
 ```
 
 前端更新：替换 `frontend/dist`（静态）或重新构建并 `systemctl restart axolotl-frontend`（SSR）。
