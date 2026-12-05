@@ -4866,6 +4866,8 @@ components:
           type: string
         show_unconfirmed:
           type: boolean
+        allow_subscriptions:
+          type: boolean
         created_at:
           type: string
           format: date-time
@@ -4906,6 +4908,8 @@ components:
         footer_text:
           type: string
         show_unconfirmed:
+          type: boolean
+        allow_subscriptions:
           type: boolean
       required:
       - name
@@ -5574,6 +5578,8 @@ components:
         footer_text:
           type: string
         show_unconfirmed:
+          type: boolean
+        allow_subscriptions:
           type: boolean
     PatchedPostmortemRequest:
       type: object

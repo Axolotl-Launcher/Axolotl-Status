@@ -17,6 +17,8 @@ class Page(models.Model):
     timezone = models.CharField(max_length=64, default="UTC")
     footer_text = models.TextField(blank=True, default="")
     show_unconfirmed = models.BooleanField(default=False)
+    # Shows the public "subscribe" button and accepts new public sign-ups.
+    allow_subscriptions = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

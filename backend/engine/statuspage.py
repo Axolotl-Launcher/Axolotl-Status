@@ -398,6 +398,7 @@ def build_page_payload(page: Page, now=None, revision: int = 0) -> dict:
             "description": page.description,
             "timezone": page.timezone,
             "footer_text": page.footer_text,
+            "allow_subscriptions": page.allow_subscriptions,
         },
         "revision": revision,
         "generated_at": now.isoformat(),

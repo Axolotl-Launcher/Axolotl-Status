@@ -17,10 +17,11 @@ export interface PageFormValue {
   timezone: string
   footer_text: string
   show_unconfirmed: boolean
+  allow_subscriptions: boolean
 }
 
 export function emptyPageForm(): PageFormValue {
-  return { slug: '', name: '', description: '', visibility: 'private', timezone: browserTimeZone(), footer_text: '', show_unconfirmed: false }
+  return { slug: '', name: '', description: '', visibility: 'private', timezone: browserTimeZone(), footer_text: '', show_unconfirmed: false, allow_subscriptions: true }
 }
 
 export function pageToForm(page: StatusPage): PageFormValue {
@@ -32,6 +33,7 @@ export function pageToForm(page: StatusPage): PageFormValue {
     timezone: page.timezone ?? 'UTC',
     footer_text: page.footer_text ?? '',
     show_unconfirmed: page.show_unconfirmed ?? false,
+    allow_subscriptions: page.allow_subscriptions ?? true,
   }
 }
 
@@ -109,7 +111,14 @@ export function PageFormFields({ value, onChange, errors, disabled, idPrefix }: 
           <input type="checkbox" disabled={disabled} checked={value.show_unconfirmed} onChange={(e) => set('show_unconfirmed', e.target.checked)} />
           在公开页展示未确认的异常
         </label>
-        <span className="field-hint">关闭时，未经人工确认的异常在公开页显示为正常运行，并带“正在核实”的中性提示。</span>
+        <span className="field-hint">关闭时，未经人工确认的异常在公开页显示为正常运行。</span>
+      </div>
+      <div className="span-2 field">
+        <label className="checkbox">
+          <input type="checkbox" disabled={disabled} checked={value.allow_subscriptions} onChange={(e) => set('allow_subscriptions', e.target.checked)} />
+          在公开页显示“订阅更新”按钮
+        </label>
+        <span className="field-hint">关闭后访客无法再订阅；已有订阅者仍会照常收到事故与维护通知。</span>
       </div>
     </div>
   )

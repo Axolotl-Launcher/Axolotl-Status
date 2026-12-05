@@ -311,7 +311,8 @@ export interface SnapshotMaintenance {
 }
 
 export interface PageSnapshot {
-  page: { slug: string; name: string; description: string; timezone: string; footer_text: string }
+  /** allow_subscriptions is absent in snapshots generated before the setting existed. */
+  page: { slug: string; name: string; description: string; timezone: string; footer_text: string; allow_subscriptions?: boolean }
   revision: number
   generated_at: string
   stale_after_seconds: number

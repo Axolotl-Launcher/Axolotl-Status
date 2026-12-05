@@ -23,6 +23,7 @@ class PageSerializer(serializers.ModelSerializer):
             "timezone",
             "footer_text",
             "show_unconfirmed",
+            "allow_subscriptions",
             "created_at",
             "updated_at",
         )

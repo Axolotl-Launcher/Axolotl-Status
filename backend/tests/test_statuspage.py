@@ -129,3 +129,21 @@ def test_subscription_confirm_flow():
     assert confirm.status_code == 200
     subscriber.refresh_from_db()
     assert subscriber.confirmed_at is not None
+
+
+def test_disabled_subscriptions_hide_button_and_reject_signups():
+    page = make_page(slug="nosub", allow_subscriptions=False)
+
+    assert build_page_payload(page)["page"]["allow_subscriptions"] is False
+    response = APIClient().post(
+        f"/api/public/v1/pages/{page.slug}/subscribers", {"email": "a@example.com"}, format="json"
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "invalid_state"
+    assert not Subscriber.objects.filter(page=page).exists()
+
+
+def test_subscriptions_are_allowed_by_default():
+    page = make_page(slug="sub")
+    assert page.allow_subscriptions is True
+    assert build_page_payload(page)["page"]["allow_subscriptions"] is True

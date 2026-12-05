@@ -1961,6 +1961,7 @@ export interface components {
             timezone?: string;
             footer_text?: string;
             show_unconfirmed?: boolean;
+            allow_subscriptions?: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -1975,6 +1976,7 @@ export interface components {
             timezone?: string;
             footer_text?: string;
             show_unconfirmed?: boolean;
+            allow_subscriptions?: boolean;
         };
         PaginatedAPITokenList: {
             /** @example 123 */
@@ -2359,6 +2361,7 @@ export interface components {
             timezone?: string;
             footer_text?: string;
             show_unconfirmed?: boolean;
+            allow_subscriptions?: boolean;
         };
         PatchedPostmortemRequest: {
             postmortem?: string;

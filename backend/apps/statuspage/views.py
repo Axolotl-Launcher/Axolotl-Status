@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from api.errors import InvalidState
 from apps.accounts.permissions import EditorPermission, ViewerPermission
 from engine.statuspage import (
     build_page_payload,
@@ -258,6 +259,8 @@ class PublicSubscribeView(APIView):
         page = Page.objects.filter(slug=slug, visibility="public").first()
         if page is None:
             raise NotFound("Status page not found.")
+        if not page.allow_subscriptions:
+            raise InvalidState("This status page does not accept subscriptions.")
         serializer = SubscribeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"].lower()

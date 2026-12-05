@@ -53,7 +53,7 @@ export function PublicStatusPage() {
 
   return (
     <PublicFrame>
-      <StatusPageView snapshot={snapshot} notice={refreshFailed} headerAction={<SubscribeButton slug={slug} />} />
+      <StatusPageView snapshot={snapshot} notice={refreshFailed} headerAction={snapshot.page.allow_subscriptions !== false ? <SubscribeButton slug={slug} /> : undefined} />
     </PublicFrame>
   )
 }
@@ -123,6 +123,7 @@ function SubscribeButton({ slug }: { slug: string }) {
 
 function subscribeError(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.code === 'invalid_state') return '这个状态页目前不接受订阅。'
     if (error.status === 409 || error.code === 'conflict') return '这个邮箱已经订阅过了。'
     if (error.code === 'throttled') return error.retryAfter ? `操作过于频繁，请 ${error.retryAfter} 秒后再试。` : '操作过于频繁，请稍后再试。'
     if (error.code === 'validation_error') return '请输入有效的邮箱地址。'
