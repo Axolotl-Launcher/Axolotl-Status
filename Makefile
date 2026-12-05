@@ -1,4 +1,4 @@
-.PHONY: setup lint format test check migrate run worker
+.PHONY: setup lint format test check migrate run worker housekeeping
 
 setup:
 	cd backend && uv sync
@@ -23,3 +23,6 @@ run:
 
 worker:
 	cd backend && uv run python manage.py probe_worker
+
+housekeeping:
+	cd backend && uv run python manage.py housekeeping

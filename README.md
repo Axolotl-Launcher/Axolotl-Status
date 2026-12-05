@@ -38,6 +38,7 @@ uv run python manage.py migrate
 uv run python manage.py createsuperuser
 uv run python manage.py runserver
 uv run python manage.py probe_worker   # separate process: active probing + push watchdog
+uv run python manage.py housekeeping   # separate process: rollups, partitions, retention
 ```
 
 The API contract is generated from the code and checked in at
@@ -58,6 +59,7 @@ make test         # pytest
 make check        # django system checks (dev settings)
 make migrate      # apply migrations
 make worker       # run the probe worker
+make housekeeping # run rollups, partitions and retention
 ```
 
 ## Configuration

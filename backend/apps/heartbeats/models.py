@@ -42,3 +42,31 @@ class Heartbeat(models.Model):
 
     def __str__(self) -> str:
         return f"heartbeat {self.pk} probe {self.probe_id}"
+
+
+class CleanupLog(models.Model):
+    """Audit trail for retention runs, visible in the admin UI."""
+
+    class Status(models.TextChoices):
+        SUCCESS = "success", "success"
+        FAILED = "failed", "failed"
+
+    kind = models.CharField(max_length=32, default="daily")
+    status = models.CharField(max_length=16, choices=Status.choices)
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField()
+    duration_ms = models.IntegerField(default=0)
+    range_from = models.DateTimeField(null=True, blank=True)
+    range_to = models.DateTimeField(null=True, blank=True)
+    rows_affected = models.BigIntegerField(default=0)
+    partitions_dropped = models.JSONField(default=list, blank=True)
+    partitions_skipped = models.JSONField(default=list, blank=True)
+    error = models.TextField(blank=True, default="")
+    triggered_by = models.CharField(max_length=16, default="schedule")
+
+    class Meta:
+        db_table = "heartbeats_cleanup_log"
+        ordering = ["-started_at"]
+
+    def __str__(self) -> str:
+        return f"cleanup {self.started_at} ({self.status})"
