@@ -26,7 +26,7 @@ db.sqlite3
 /backend/var/
 /backend/staticfiles/
 
-# Node tooling (frontend lives in its own repository, ignore leftovers anyway)
+# Node tooling
 node_modules/
 dist/
 build/

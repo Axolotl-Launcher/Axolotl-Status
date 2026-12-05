@@ -1,0 +1,83 @@
+import { createBrowserRouter, Link, Navigate, Outlet, useLocation } from 'react-router'
+import { AuthProvider, useAuth } from './auth/AuthContext'
+import { AppShell } from './components/AppShell'
+import { LoadingBlock } from './components/States'
+import { ToastProvider } from './components/Toast'
+import { LoginPage } from './pages/LoginPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+
+function Root() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <Outlet />
+      </AuthProvider>
+    </ToastProvider>
+  )
+}
+
+function RequireAuth() {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+  if (loading) return <LoadingBlock />
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
+  return <AppShell />
+}
+
+/** Public routes skip the auth layer entirely: anonymous visitors never hit /auth/me. */
+function PublicRoot() {
+  return (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
+  )
+}
+
+
+/** Old internal URLs (before the app moved under /app) keep working. */
+function LegacyRedirect() {
+  const location = useLocation()
+  return <Navigate to={`/app${location.pathname}${location.search}${location.hash}`} replace />
+}
+
+function PublicNotFound() {
+  return (
+    <div className="pub-frame">
+      <div className="pub-container">
+        <div className="pub-failure">
+          <h1 className="pub-failure-title">页面不存在</h1>
+          <p className="pub-failure-desc">请检查链接是否正确。</p>
+          <Link className="pub-btn pub-btn-secondary" to="/">
+            查看服务状态
+          </Link>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const LEGACY_PREFIXES = ['probes', 'episodes', 'incidents', 'status-pages', 'maintenances', 'settings']
+
+export const router = createBrowserRouter([
+  {
+    element: <PublicRoot />,
+    children: [
+      { index: true, element: <Navigate to="/app" replace /> },
+      ...LEGACY_PREFIXES.map((prefix) => ({ path: `${prefix}/*`, element: <LegacyRedirect /> })),
+      { path: '*', element: <PublicNotFound /> },
+    ],
+  },
+  {
+    element: <Root />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      {
+        path: '/app',
+        element: <RequireAuth />,
+        children: [
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+    ],
+  },
+])
