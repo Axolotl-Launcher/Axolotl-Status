@@ -136,15 +136,15 @@ sudo -u postgres psql -c "ALTER SYSTEM SET work_mem='16MB';"
 sudo systemctl restart postgresql
 ```
 
-## 5. 生成密钥与 /etc/axolotl-status.env
+## 5. 生成密钥与仓库根目录 .env
 
 ```bash
 DJANGO_KEY=$(openssl rand -base64 64 | tr -d '\n')
 FERNET_KEY=$(sudo -u axolotl-status /www/server/Axolotl-Status/backend/.venv/bin/python -c \
   'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
 
-sudo install -m 640 -o root -g axolotl /dev/null /etc/axolotl-status.env
-sudo tee /etc/axolotl-status.env >/dev/null <<EOF
+sudo install -m 600 -o axolotl-status -g axolotl-status /dev/null /www/server/Axolotl-Status/.env
+sudo -u axolotl-status tee /www/server/Axolotl-Status/.env >/dev/null <<EOF
 DJANGO_SETTINGS_MODULE=config.settings.prod
 DJANGO_SECRET_KEY=$DJANGO_KEY
 DJANGO_ALLOWED_HOSTS=status.axlmc.org
@@ -176,14 +176,15 @@ EOF
 要点：
 
 - `DJANGO_SECRET_KEY` ≥ 50 字符；`AXOLOTL_SECRET_KEY` 必须是合法 Fernet key 且与前者不同，丢失后探测密钥无法解密。
-- 文件权限 `640 root:axolotl-status`：systemd 以 root 读取，运维命令以 axolotl-status 读取。
+- 文件权限 `600 axolotl-status:axolotl-status`：systemd 以 root 读取，服务用户可读，其他用户不可读。
+- `.env` 在 `.gitignore` 中；`git pull` 不会覆盖未跟踪文件，但 **不要对该目录执行 `git clean -fdx`**，并单独备份该文件。
 - 生产配置会拒绝启动：缺 `DJANGO_ALLOWED_HOSTS`、`CSRF_TRUSTED_ORIGINS`、`AXOLOTL_SECRET_KEY` 时直接报错。
 
 ## 6. 迁移与静态文件
 
 ```bash
 sudo -u axolotl-status bash -c '
-  set -a; . /etc/axolotl-status.env; set +a
+  set -a; . /www/server/Axolotl-Status/.env; set +a
   cd /www/server/Axolotl-Status/backend
   .venv/bin/python manage.py migrate
   .venv/bin/python manage.py collectstatic --noinput
@@ -198,7 +199,7 @@ sudo -u axolotl-status bash -c '
 
 ```bash
 sudo -u axolotl-status bash -c '
-  set -a; . /etc/axolotl-status.env; set +a
+  set -a; . /www/server/Axolotl-Status/.env; set +a
   cd /www/server/Axolotl-Status/backend
   .venv/bin/python manage.py createsuperuser
 '
@@ -208,7 +209,7 @@ sudo -u axolotl-status bash -c '
 
 ```bash
 sudo -u axolotl-status bash -c '
-  set -a; . /etc/axolotl-status.env; set +a
+  set -a; . /www/server/Axolotl-Status/.env; set +a
   cd /www/server/Axolotl-Status/backend
   DJANGO_SUPERUSER_PASSWORD="<强密码>" \
   .venv/bin/python manage.py createsuperuser --noinput \
@@ -406,7 +407,7 @@ sudo -u axolotl-status git -C /www/server/Axolotl-Status pull --ff-only
 sudo -u axolotl-status bash -c '
   cd /www/server/Axolotl-Status/backend
   .venv/bin/pip install -r requirements.txt
-  set -a; . /etc/axolotl-status.env; set +a
+  set -a; . /www/server/Axolotl-Status/.env; set +a
   .venv/bin/python manage.py migrate
   .venv/bin/python manage.py collectstatic --noinput
 '
@@ -429,7 +430,7 @@ sudo tee /etc/cron.d/axolotl-backup >/dev/null <<'EOF'
 EOF
 ```
 
-同时备份 `/var/lib/axolotl-status/artifacts` 与 `/var/lib/axolotl-status/snapshots`（`restic` 或主机快照），以及 `/etc/axolotl-status.env` 中的密钥（离线保管）。
+同时备份 `/var/lib/axolotl-status/artifacts` 与 `/var/lib/axolotl-status/snapshots`（`restic` 或主机快照），以及 `/www/server/Axolotl-Status/.env` 中的密钥（离线保管）。
 
 ## 14. 故障排查
 
@@ -451,7 +452,7 @@ EOF
 
 ## 15. 安全清单
 
-- [ ] `/etc/axolotl-status.env` 权限 640，未入库
+- [ ] `/www/server/Axolotl-Status/.env` 权限 600，未入库
 - [ ] `DJANGO_SECRET_KEY` 与 `AXOLOTL_SECRET_KEY` 不同，已离线备份
 - [ ] 仅 80/443 对外，8000/3001 绑定 127.0.0.1
 - [ ] 正式证书 + HSTS；HTTP 全量跳转 HTTPS

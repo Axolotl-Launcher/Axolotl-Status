@@ -13,7 +13,7 @@ User=axolotl-status
 Group=axolotl-status
 UMask=0022
 WorkingDirectory=/www/server/Axolotl-Status/frontend
-EnvironmentFile=/etc/axolotl-status.env
+EnvironmentFile=/www/server/Axolotl-Status/.env
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
 Environment=PORT=3001

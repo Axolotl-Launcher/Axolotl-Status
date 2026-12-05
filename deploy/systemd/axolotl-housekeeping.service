@@ -11,7 +11,7 @@ User=axolotl-status
 Group=axolotl-status
 UMask=0022
 WorkingDirectory=/www/server/Axolotl-Status/backend
-EnvironmentFile=/etc/axolotl-status.env
+EnvironmentFile=/www/server/Axolotl-Status/.env
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/www/server/Axolotl-Status/backend/.venv/bin/python manage.py housekeeping
