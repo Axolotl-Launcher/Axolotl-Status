@@ -7,8 +7,8 @@ PartOf=axolotl.target
 
 [Service]
 Type=simple
-User=axolotl
-Group=axolotl
+User=axolotl-status
+Group=axolotl-status
 UMask=0022
 WorkingDirectory=/www/server/Axolotl-Status/backend
 EnvironmentFile=/etc/axolotl-status.env
@@ -21,7 +21,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/axolotl
+ReadWritePaths=/var/lib/axolotl-status
 LimitNOFILE=65535
 
 [Install]

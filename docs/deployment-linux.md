@@ -12,7 +12,7 @@
   ▼
 OpenResty
   ├── /                    → 前端静态文件 frontend/dist（或 SSR 3001）
-  ├── /api/public/v1/pages → /var/lib/axolotl/snapshots/<slug>.json（文件缺失时回源 API）
+  ├── /api/public/v1/pages → /var/lib/axolotl-status/snapshots/<slug>.json（文件缺失时回源 API）
   ├── /api/                → gunicorn 127.0.0.1:8000
   └── /admin/              → gunicorn（Django 应急后台）
                                  │
@@ -55,22 +55,22 @@ ufw allow 'Nginx Full'
 ## 2. 系统用户、目录与代码
 
 ```bash
-sudo useradd --system --create-home --home-dir /var/lib/axolotl \
+sudo useradd --system --create-home --home-dir /var/lib/axolotl-status \
      --shell /usr/sbin/nologin axolotl
 
-sudo install -d -o axolotl -g axolotl -m 755 /var/lib/axolotl
-sudo install -d -o axolotl -g axolotl -m 755 /var/lib/axolotl/snapshots
+sudo install -d -o axolotl-status -g axolotl-status -m 755 /var/lib/axolotl-status
+sudo install -d -o axolotl-status -g axolotl-status -m 755 /var/lib/axolotl-status/snapshots
 
 # 代码已在目标目录时跳过 clone
 sudo mkdir -p /www/server
 sudo git clone <REPO_URL> /www/server/Axolotl-Status
-sudo chown -R axolotl:axolotl /www/server/Axolotl-Status
+sudo chown -R axolotl-status:axolotl-status /www/server/Axolotl-Status
 ```
 
-后续 `git pull`、`uv sync` 都以 `axolotl` 身份执行：
+后续 `git pull`、`uv sync` 都以 `axolotl-status` 身份执行：
 
 ```bash
-sudo -u axolotl git -C /www/server/Axolotl-Status pull --ff-only
+sudo -u axolotl-status git -C /www/server/Axolotl-Status pull --ff-only
 ```
 
 ## 3. 安装 uv 与 Python 3.12
@@ -78,7 +78,7 @@ sudo -u axolotl git -C /www/server/Axolotl-Status pull --ff-only
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sudo env UV_INSTALL_DIR=/usr/local/bin sh
 
-sudo -u axolotl bash -c '
+sudo -u axolotl-status bash -c '
   cd /www/server/Axolotl-Status/backend
   /usr/local/bin/uv python install 3.12
   /usr/local/bin/uv sync --frozen --no-dev --python 3.12
@@ -134,7 +134,7 @@ sudo systemctl restart postgresql
 
 ```bash
 DJANGO_KEY=$(openssl rand -base64 64 | tr -d '\n')
-FERNET_KEY=$(sudo -u axolotl /www/server/Axolotl-Status/backend/.venv/bin/python -c \
+FERNET_KEY=$(sudo -u axolotl-status /www/server/Axolotl-Status/backend/.venv/bin/python -c \
   'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
 
 sudo install -m 640 -o root -g axolotl /dev/null /etc/axolotl-status.env
@@ -147,7 +147,7 @@ CSRF_TRUSTED_ORIGINS=https://status.axlmc.org
 DATABASE_URL=postgres://axolotl:$DB_PASS@127.0.0.1:5432/axolotl
 
 AXOLOTL_SECRET_KEY=$FERNET_KEY
-AXOLOTL_DATA_DIR=/var/lib/axolotl
+AXOLOTL_DATA_DIR=/var/lib/axolotl-status
 
 PUBLIC_BASE_URL=https://status.axlmc.org
 DEFAULT_FROM_EMAIL=status@axlmc.org
@@ -170,13 +170,13 @@ EOF
 要点：
 
 - `DJANGO_SECRET_KEY` ≥ 50 字符；`AXOLOTL_SECRET_KEY` 必须是合法 Fernet key 且与前者不同，丢失后探测密钥无法解密。
-- 文件权限 `640 root:axolotl`：systemd 以 root 读取，运维命令以 axolotl 读取。
+- 文件权限 `640 root:axolotl-status`：systemd 以 root 读取，运维命令以 axolotl-status 读取。
 - 生产配置会拒绝启动：缺 `DJANGO_ALLOWED_HOSTS`、`CSRF_TRUSTED_ORIGINS`、`AXOLOTL_SECRET_KEY` 时直接报错。
 
 ## 6. 迁移与静态文件
 
 ```bash
-sudo -u axolotl bash -c '
+sudo -u axolotl-status bash -c '
   set -a; . /etc/axolotl-status.env; set +a
   cd /www/server/Axolotl-Status/backend
   .venv/bin/python manage.py migrate
@@ -191,7 +191,7 @@ sudo -u axolotl bash -c '
 交互式：
 
 ```bash
-sudo -u axolotl bash -c '
+sudo -u axolotl-status bash -c '
   set -a; . /etc/axolotl-status.env; set +a
   cd /www/server/Axolotl-Status/backend
   .venv/bin/python manage.py createsuperuser
@@ -201,7 +201,7 @@ sudo -u axolotl bash -c '
 或非交互：
 
 ```bash
-sudo -u axolotl bash -c '
+sudo -u axolotl-status bash -c '
   set -a; . /etc/axolotl-status.env; set +a
   cd /www/server/Axolotl-Status/backend
   DJANGO_SUPERUSER_PASSWORD="<强密码>" \
@@ -233,17 +233,17 @@ sudo journalctl -u axolotl-web -n 50 --no-pager
 | 单元 | 作用 | 监听/写入 |
 |---|---|---|
 | `axolotl-web` | gunicorn + Django API | `127.0.0.1:8000` |
-| `axolotl-worker` | 主动探测、push 看门狗、测试运行 | 写 `/var/lib/axolotl`、数据库 |
-| `axolotl-housekeeping` | rollup、清理、快照、通知、RDAP | 写 `/var/lib/axolotl`、数据库 |
+| `axolotl-worker` | 主动探测、push 看门狗、测试运行 | 写 `/var/lib/axolotl-status`、数据库 |
+| `axolotl-housekeeping` | rollup、清理、快照、通知、RDAP | 写 `/var/lib/axolotl-status`、数据库 |
 
-加固项：`ProtectSystem=strict`、`ReadWritePaths=/var/lib/axolotl`、`NoNewPrivileges`、独立用户 `axolotl`。
+加固项：`ProtectSystem=strict`、`ReadWritePaths=/var/lib/axolotl-status`、`NoNewPrivileges`、独立用户 `axolotl-status`。
 
 ### ping 权限
 
 Linux 上 IP 探测调用系统 `ping`。先验证：
 
 ```bash
-sudo -u axolotl ping -c 1 127.0.0.1
+sudo -u axolotl-status ping -c 1 127.0.0.1
 ```
 
 若提示权限不足：
@@ -277,7 +277,7 @@ sudo dnf install -y nodejs
 构建（首次部署与每次更新都执行）：
 
 ```bash
-sudo -u axolotl bash -c '
+sudo -u axolotl-status bash -c '
   cd /www/server/Axolotl-Status/frontend
   npm ci
   npm run build
@@ -291,7 +291,7 @@ sudo -u axolotl bash -c '
   或者直接在后台创建一个 slug 为 `public` 的公开状态页。
 - API base 默认是相对路径 `/api`（`VITE_API_BASE` 不设置），与后端同源，Cookie/CSRF 无需额外配置。
 - 静态 SPA **不需要 systemd 单元**：nginx 直接读取 `dist`。只有 SSR 前端才需要下面的单元。
-- 确保 nginx 用户可读：构建用户是 `axolotl`，默认 755/644 即可；若权限异常执行
+- 确保 nginx 用户可读：构建用户是 `axolotl-status`，默认 755/644 即可；若权限异常执行
   `sudo chmod -R a+rX /www/server/Axolotl-Status/frontend/dist`。
 
 ### 9.2 SSR / Node 服务
@@ -299,7 +299,7 @@ sudo -u axolotl bash -c '
 ```bash
 # 安装 Node 20+ 后，在 frontend 目录构建，例如 Nuxt：
 cd /www/server/Axolotl-Status/frontend
-sudo -u axolotl npm ci && sudo -u axolotl npm run build
+sudo -u axolotl-status npm ci && sudo -u axolotl-status npm run build
 
 sudo cp /www/server/Axolotl-Status/deploy/systemd/axolotl-frontend.service.example \
         /etc/systemd/system/axolotl-frontend.service
@@ -359,7 +359,7 @@ sudo nginx -t && sudo nginx -s reload
 确认 nginx 用户能读快照目录：
 
 ```bash
-sudo chmod 755 /var/lib/axolotl /var/lib/axolotl/snapshots
+sudo chmod 755 /var/lib/axolotl-status /var/lib/axolotl-status/snapshots
 ps -eo user,comm | grep -i nginx | head -1
 ```
 
@@ -387,7 +387,7 @@ curl -I https://status.axlmc.org/
 5. 检查快照文件与公开页：
 
 ```bash
-sudo ls -l /var/lib/axolotl/snapshots/
+sudo ls -l /var/lib/axolotl-status/snapshots/
 curl -s https://status.axlmc.org/api/public/v1/pages/<slug> | head -c 500
 ```
 
@@ -396,8 +396,8 @@ curl -s https://status.axlmc.org/api/public/v1/pages/<slug> | head -c 500
 ## 12. 更新流程
 
 ```bash
-sudo -u axolotl git -C /www/server/Axolotl-Status pull --ff-only
-sudo -u axolotl bash -c '
+sudo -u axolotl-status git -C /www/server/Axolotl-Status pull --ff-only
+sudo -u axolotl-status bash -c '
   cd /www/server/Axolotl-Status/backend
   /usr/local/bin/uv sync --frozen --no-dev --python 3.12
   set -a; . /etc/axolotl-status.env; set +a
@@ -415,15 +415,15 @@ sudo systemctl status axolotl.target --no-pager
 ## 13. 备份
 
 ```bash
-sudo install -d -m 700 -o axolotl -g axolotl /var/backups/axolotl
+sudo install -d -m 700 -o axolotl-status -g axolotl-status /var/backups/axolotl-status
 
 # 每天 03:30 全量备份（root cron）
 sudo tee /etc/cron.d/axolotl-backup >/dev/null <<'EOF'
-30 3 * * * postgres pg_dump -Fc axolotl > /var/backups/axolotl/axolotl-$(date +\%F).dump
+30 3 * * * postgres pg_dump -Fc axolotl > /var/backups/axolotl-status/axolotl-$(date +\%F).dump
 EOF
 ```
 
-同时备份 `/var/lib/axolotl/artifacts` 与 `/var/lib/axolotl/snapshots`（`restic` 或主机快照），以及 `/etc/axolotl-status.env` 中的密钥（离线保管）。
+同时备份 `/var/lib/axolotl-status/artifacts` 与 `/var/lib/axolotl-status/snapshots`（`restic` 或主机快照），以及 `/etc/axolotl-status.env` 中的密钥（离线保管）。
 
 ## 14. 故障排查
 
@@ -436,11 +436,11 @@ EOF
 | 公开页 503 | `housekeeping` 未运行或尚未生成快照；查看 `journalctl -u axolotl-housekeeping` |
 | 公开页 stale | 快照生成失败；`/api/v1/admin/cleanup/logs` 与 housekeeping 日志 |
 | 没有探测数据 | `probe_worker` 未运行；状态条 node 为 down；`journalctl -u axolotl-worker` |
-| ping 全部 config 失败 | `sudo -u axolotl ping -c 1 127.0.0.1`；`setcap cap_net_raw+ep $(command -v ping)` |
+| ping 全部 config 失败 | `sudo -u axolotl-status ping -c 1 127.0.0.1`；`setcap cap_net_raw+ep $(command -v ping)` |
 | 数据库认证失败 | `pg_hba.conf`、密码、`DATABASE_URL` 编码（密码用 hex） |
 | Python 探测安装依赖失败 | 服务器出网、pip 源、`ScriptVersion.install_error`、worker 日志 |
 | 迁移报错 | 备份后重试；确认数据库用户是 owner |
-| 权限拒绝写 `/var/lib/axolotl` | `chown -R axolotl:axolotl /var/lib/axolotl` |
+| 权限拒绝写 `/var/lib/axolotl-status` | `chown -R axolotl-status:axolotl-status /var/lib/axolotl-status` |
 | 证书申请失败 | 80 端口 ACME location、DNS、防火墙；`certbot` 日志 |
 
 ## 15. 安全清单
