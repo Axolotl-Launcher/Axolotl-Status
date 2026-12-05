@@ -69,7 +69,9 @@ housekeeping process and nginx. The public status page JSON is served directly
 from the snapshot volume; the API remains the fallback.
 
 ```bash
-cp backend/.env.example .env   # set secrets, keep DATABASE_URL pointing at postgres
+cp backend/.env.example .env   # then set DJANGO_SETTINGS_MODULE=config.settings.prod,
+                              # DJANGO_SECRET_KEY (50+ chars), AXOLOTL_SECRET_KEY,
+                              # DJANGO_ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS
 docker compose up --build -d
 docker compose exec web python manage.py migrate
 docker compose exec web python manage.py createsuperuser

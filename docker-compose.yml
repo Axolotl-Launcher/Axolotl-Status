@@ -18,6 +18,7 @@ services:
     build: ./backend
     env_file: .env
     environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
       DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
     volumes:
       - axolotl_data:/var/lib/axolotl
@@ -31,6 +32,7 @@ services:
     command: ["python", "manage.py", "probe_worker"]
     env_file: .env
     environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
       DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
     volumes:
       - axolotl_data:/var/lib/axolotl
@@ -46,6 +48,7 @@ services:
     command: ["python", "manage.py", "housekeeping"]
     env_file: .env
     environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
       DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
     volumes:
       - axolotl_data:/var/lib/axolotl
