@@ -5,7 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .enums import EpisodeState, ProbeType
-from .models import Episode, Probe, Tag
+from .models import Episode, Probe, ScriptVersion, Tag
 
 # Minimal per-type option requirements, validated at the API boundary.
 _REQUIRED_OPTIONS = {
@@ -362,6 +362,41 @@ class PushTokenRotatedSerializer(serializers.Serializer):
 class ManualStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["up", "down", "pending"])
     note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+class ScriptVersionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ScriptVersion
+        fields = (
+            "id",
+            "version",
+            "source",
+            "requirements",
+            "requirements_lock",
+            "sha256",
+            "entrypoint",
+            "install_status",
+            "install_error",
+            "note",
+            "timeout_seconds",
+            "cpu_limit",
+            "memory_limit_mb",
+            "created_at",
+        )
+        read_only_fields = fields
+
+
+class ScriptVersionCreateSerializer(serializers.Serializer):
+    source = serializers.CharField(allow_blank=False)
+    requirements = serializers.CharField(required=False, allow_blank=True, default="")
+    note = serializers.CharField(required=False, allow_blank=True, default="", max_length=255)
+    timeout_seconds = serializers.IntegerField(
+        required=False, min_value=1, max_value=3600, default=60
+    )
+    cpu_limit = serializers.IntegerField(required=False, min_value=1, max_value=32, default=1)
+    memory_limit_mb = serializers.IntegerField(
+        required=False, min_value=32, max_value=8192, default=256
+    )
 
 
 class StatusCountsSerializer(serializers.Serializer):

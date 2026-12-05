@@ -8,6 +8,7 @@ from .dns import DnsExecutor
 from .http import HttpExecutor
 from .ping import PingExecutor
 from .port import PortExecutor
+from .python import PythonExecutor
 from .tls import TlsExecutor
 
 HTTP_TYPES = {ProbeType.HTTP, ProbeType.KEYWORD, ProbeType.JSON_QUERY}
@@ -23,6 +24,7 @@ _EXECUTORS: dict[str, Executor] = {
     ProbeType.POSTGRES: DatabaseExecutor(),
     ProbeType.MYSQL: DatabaseExecutor(),
     ProbeType.REDIS: DatabaseExecutor(),
+    ProbeType.PYTHON: PythonExecutor(),
 }
 
 

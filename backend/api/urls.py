@@ -12,6 +12,7 @@ from apps.accounts.views import (
     PasswordChangeView,
 )
 from apps.probes.views import (
+    ArtifactDownloadView,
     EpisodeViewSet,
     HealthView,
     ProbeViewSet,
@@ -33,5 +34,10 @@ urlpatterns = [
     path("auth/password", PasswordChangeView.as_view(), name="auth-password"),
     path("status-bar", StatusBarView.as_view(), name="status-bar"),
     path("health", HealthView.as_view(), name="health"),
+    path(
+        "artifacts/<int:pk>/download",
+        ArtifactDownloadView.as_view(),
+        name="artifact-download",
+    ),
     path("", include(router.urls)),
 ]

@@ -175,6 +175,9 @@ class ScriptVersion(models.Model):
     requirements_lock = models.TextField(blank=True, default="")
     sha256 = models.CharField(max_length=64)
     venv_path = models.CharField(max_length=512, blank=True, default="")
+    timeout_seconds = models.PositiveIntegerField(default=60)
+    cpu_limit = models.PositiveIntegerField(default=1)
+    memory_limit_mb = models.PositiveIntegerField(default=256)
     install_status = models.CharField(
         max_length=16,
         choices=ScriptInstallStatus.choices,
@@ -319,6 +322,28 @@ class BlindSpot(models.Model):
 
     def __str__(self) -> str:
         return f"{self.probe_id}:{self.reason}"
+
+
+class Artifact(models.Model):
+    """File produced by a probe execution; only metadata lives in the database."""
+
+    probe = models.ForeignKey(Probe, on_delete=models.CASCADE, related_name="artifacts")
+    heartbeat_id = models.BigIntegerField(null=True, blank=True)
+    path = models.CharField(max_length=512)
+    sha256 = models.CharField(max_length=64)
+    size = models.BigIntegerField(default=0)
+    content_type = models.CharField(max_length=128, default="application/octet-stream")
+    kind = models.CharField(max_length=32, default="file")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "probes_artifact"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"artifact {self.pk} of probe {self.probe_id}"
 
 
 class WorkerHeartbeat(models.Model):

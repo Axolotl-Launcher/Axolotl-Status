@@ -1,9 +1,15 @@
 """Probe, episode, status bar and push ingestion endpoints."""
 
+import difflib
+import hashlib
 from datetime import timedelta
+from pathlib import Path
 
+from django.conf import settings
 from django.db import connection
 from django.db.models import Count, Prefetch, Q
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
@@ -16,7 +22,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import EditorPermission, ViewerPermission
+from apps.accounts.permissions import (
+    AdminPermission,
+    EditorPermission,
+    ViewerPermission,
+)
 from apps.heartbeats.models import Heartbeat
 from engine.availability import (
     availability_for_probes,
@@ -30,7 +40,16 @@ from engine.state_machine import BeatOutcome
 
 from .crypto import encrypt
 from .enums import BlindSpotReason, EpisodeState, ProbeType, Status
-from .models import BlindSpot, Episode, Probe, ProbeSecret, Tag, WorkerHeartbeat
+from .models import (
+    Artifact,
+    BlindSpot,
+    Episode,
+    Probe,
+    ProbeSecret,
+    ScriptVersion,
+    Tag,
+    WorkerHeartbeat,
+)
 from .serializers import (
     EpisodeSerializer,
     HealthResponseSerializer,
@@ -42,6 +61,8 @@ from .serializers import (
     ProbeSerializer,
     PushIngestResponseSerializer,
     PushTokenRotatedSerializer,
+    ScriptVersionCreateSerializer,
+    ScriptVersionSerializer,
     StatusCountsSerializer,
     TagSerializer,
 )
@@ -102,9 +123,16 @@ class ProbeViewSet(viewsets.ModelViewSet):
         "certificates",
         "availability",
         "latency",
+        "script_versions",
+        "script_version_detail",
+        "script_version_diff",
+        "artifacts",
     }
+    _ADMIN_ACTIONS = {"create_script_version", "rollback_script_version"}
 
     def get_permissions(self):
+        if self.action in self._ADMIN_ACTIONS:
+            return [IsAuthenticated(), AdminPermission()]
         if self.action in self._READ_ACTIONS:
             return [IsAuthenticated(), ViewerPermission()]
         return [IsAuthenticated(), EditorPermission()]
@@ -210,6 +238,115 @@ class ProbeViewSet(viewsets.ModelViewSet):
             ]
         )
         probe._plaintext_push_token = plaintext
+
+    @extend_schema(responses=ScriptVersionSerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="script-versions")
+    def script_versions(self, request, pk=None):
+        probe = self.get_object()
+        versions = probe.script_versions.order_by("-version")
+        return Response(ScriptVersionSerializer(versions, many=True).data)
+
+    @extend_schema(
+        request=ScriptVersionCreateSerializer,
+        responses={201: ScriptVersionSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="script-versions")
+    def create_script_version(self, request, pk=None):
+        probe = self.get_object()
+        if probe.type != ProbeType.PYTHON:
+            raise ValidationError({"type": ["Only Python probes own script versions."]})
+        serializer = ScriptVersionCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        last_version = (
+            probe.script_versions.order_by("-version").values_list("version", flat=True).first()
+            or 0
+        )
+        version = ScriptVersion.objects.create(
+            probe=probe,
+            version=last_version + 1,
+            source=data["source"],
+            requirements=data["requirements"],
+            sha256=hashlib.sha256(data["source"].encode()).hexdigest(),
+            note=data["note"],
+            timeout_seconds=data["timeout_seconds"],
+            cpu_limit=data["cpu_limit"],
+            memory_limit_mb=data["memory_limit_mb"],
+            created_by=request.user,
+        )
+        probe.current_script_version = version.version
+        probe.save(update_fields=["current_script_version", "updated_at"])
+        return Response(ScriptVersionSerializer(version).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses=ScriptVersionSerializer)
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path=r"script-versions/(?P<version>\d+)",
+    )
+    def script_version_detail(self, request, pk=None, version=None):
+        probe = self.get_object()
+        instance = get_object_or_404(ScriptVersion, probe=probe, version=int(version))
+        return Response(ScriptVersionSerializer(instance).data)
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @action(detail=True, methods=["get"], url_path="script-versions/diff")
+    def script_version_diff(self, request, pk=None):
+        probe = self.get_object()
+        from_version = request.query_params.get("from")
+        to_version = request.query_params.get("to")
+        if not from_version or not to_version:
+            raise ValidationError({"detail": ["from and to are required."]})
+        source = {
+            item.version: item.source
+            for item in probe.script_versions.filter(version__in=[from_version, to_version])
+        }
+        try:
+            left = source[int(from_version)]
+            right = source[int(to_version)]
+        except (KeyError, ValueError) as exc:
+            raise NotFound("Script version not found.") from exc
+        diff = difflib.unified_diff(
+            left.splitlines(keepends=True),
+            right.splitlines(keepends=True),
+            fromfile=f"v{from_version}",
+            tofile=f"v{to_version}",
+        )
+        return Response({"from": int(from_version), "to": int(to_version), "diff": "".join(diff)})
+
+    @extend_schema(request=None, responses=ProbeSerializer)
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=r"script-versions/(?P<version>\d+)/rollback",
+    )
+    def rollback_script_version(self, request, pk=None, version=None):
+        probe = self.get_object()
+        instance = get_object_or_404(ScriptVersion, probe=probe, version=int(version))
+        probe.current_script_version = instance.version
+        probe.save(update_fields=["current_script_version", "updated_at"])
+        return Response(self.get_serializer(probe).data)
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @action(detail=True, methods=["get"])
+    def artifacts(self, request, pk=None):
+        probe = self.get_object()
+        rows = probe.artifacts.filter(deleted_at__isnull=True).order_by("-created_at")[:100]
+        return Response(
+            [
+                {
+                    "id": artifact.id,
+                    "path": artifact.path,
+                    "sha256": artifact.sha256,
+                    "size": artifact.size,
+                    "content_type": artifact.content_type,
+                    "kind": artifact.kind,
+                    "created_at": artifact.created_at,
+                    "expires_at": artifact.expires_at,
+                }
+                for artifact in rows
+            ]
+        )
 
     @extend_schema(request=None, responses=ProbeSerializer)
     @action(detail=True, methods=["post"])
@@ -578,6 +715,23 @@ class HealthView(APIView):
                 },
                 "generated_at": now,
             }
+        )
+
+
+class ArtifactDownloadView(APIView):
+    permission_classes = [IsAuthenticated, ViewerPermission]
+
+    def get(self, request, pk: int):
+        artifact = get_object_or_404(Artifact, pk=pk, deleted_at__isnull=True)
+        base = Path(settings.AXOLOTL["DATA_DIR"]).resolve()
+        target = (base / artifact.path).resolve()
+        if base not in target.parents or not target.is_file():
+            raise NotFound("Artifact file is missing.")
+        return FileResponse(
+            open(target, "rb"),
+            as_attachment=True,
+            filename=target.name,
+            content_type=artifact.content_type,
         )
 
 
