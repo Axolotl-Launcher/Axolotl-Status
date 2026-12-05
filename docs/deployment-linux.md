@@ -193,6 +193,8 @@ sudo -u axolotl-status bash -c '
 
 迁移会自动创建未来 7 天的每日心跳分区。首次部署日志里应看到 `Created heartbeat partitions: ...`。
 
+`manage.py` 启动时会自动读取仓库根目录的 `/www/server/Axolotl-Status/.env`（其次是 `backend/.env`），所以在 `backend/` 目录下直接执行 `.venv/bin/python manage.py <命令>` 也能拿到正确配置。已经存在的环境变量优先，不会被文件覆盖；上面的 `set -a` 写法同样有效。仍建议以 `axolotl-status` 身份执行，避免生成 root 所有的文件。
+
 ## 7. 创建超级管理员
 
 交互式：
@@ -454,6 +456,7 @@ EOF
 | 没有探测数据 | `probe_worker` 未运行；状态条 node 为 down；`journalctl -u axolotl-worker` |
 | ping 全部 config 失败 | `sudo -u axolotl-status ping -c 1 127.0.0.1`；`setcap cap_net_raw+ep $(command -v ping)` |
 | 数据库认证失败 | `pg_hba.conf`、密码、`DATABASE_URL` 编码（密码用 hex） |
+| 报 `password authentication failed for user "axolotl"` | 没有读到 `.env`，退回了开发默认值：确认 `/www/server/Axolotl-Status/.env` 存在且当前用户可读；早于 `.env` 自动加载的版本需先 `set -a; . .env; set +a` |
 | Python 探测安装依赖失败 | 服务器出网、pip 源、`ScriptVersion.install_error`、worker 日志 |
 | 迁移报错 | 备份后重试；确认数据库用户是 owner |
 | 权限拒绝写 `/var/lib/axolotl-status` | `chown -R axolotl-status:axolotl-status /var/lib/axolotl-status` |

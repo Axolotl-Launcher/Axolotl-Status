@@ -36,7 +36,7 @@ cd backend
 python3.13 -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scriptsctivate
 pip install -r requirements-dev.txt
-cp .env.example .env             # then edit DATABASE_URL and secrets
+cp .env.example .env             # manage.py loads it; then edit DATABASE_URL and secrets
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
