@@ -737,8 +737,13 @@ class EpisodeViewSet(viewsets.ReadOnlyModelViewSet):
 class TagViewSet(viewsets.ModelViewSet):
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
-    permission_classes = [IsAuthenticated, EditorPermission]
+    permission_classes = [IsAuthenticated, ViewerPermission]
     lookup_value_regex = r"\d+"
+
+    def get_permissions(self):
+        if self.action in {"list", "retrieve"}:
+            return [IsAuthenticated(), ViewerPermission()]
+        return [IsAuthenticated(), EditorPermission()]
 
 
 class MaintenanceViewSet(viewsets.ModelViewSet):

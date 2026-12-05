@@ -51,6 +51,8 @@ def api_exception_handler(exc, context):
     if isinstance(details, dict) and set(details.keys()) == {"detail"}:
         message = str(details["detail"])
         details = {}
+        if message.startswith("CSRF"):
+            code = "csrf_failed"
     elif isinstance(details, list):
         message = "Request failed."
     elif isinstance(details, dict):
