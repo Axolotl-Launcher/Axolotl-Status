@@ -248,6 +248,13 @@ class Episode(models.Model):
     flap_window_seconds = models.PositiveIntegerField(default=0)
     maintenance_overlap_seconds = models.PositiveIntegerField(default=0)
     rule_version = models.PositiveIntegerField(default=1)
+    incident = models.ForeignKey(
+        "incidents.Incident",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="linked_episodes",
+    )
     human_confirmed_at = models.DateTimeField(null=True, blank=True)
     human_confirmed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

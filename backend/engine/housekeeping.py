@@ -12,6 +12,7 @@ from apps.probes.models import WorkerHeartbeat
 from engine.clock import Clock
 from engine.retention import run_cleanup
 from engine.rollup import run_rollups
+from engine.statuspage import generate_snapshots
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,15 @@ async def _cleanup_loop(clock: Clock) -> None:
             logger.exception("Scheduled cleanup failed")
 
 
+async def _snapshot_loop(clock: Clock) -> None:
+    while True:
+        try:
+            await sync_to_async(generate_snapshots)(clock.now())
+        except Exception:
+            logger.exception("Status page snapshot generation failed")
+        await asyncio.sleep(settings.AXOLOTL["SNAPSHOT_INTERVAL_SECONDS"])
+
+
 async def run_housekeeping() -> None:
     clock = Clock()
     await sync_to_async(clock.sync)()
@@ -83,6 +93,7 @@ async def run_housekeeping() -> None:
         asyncio.create_task(_rollup_loop(clock), name="rollups"),
         asyncio.create_task(_partition_loop(), name="partitions"),
         asyncio.create_task(_cleanup_loop(clock), name="cleanup"),
+        asyncio.create_task(_snapshot_loop(clock), name="snapshots"),
     ]
     try:
         await asyncio.gather(*tasks)

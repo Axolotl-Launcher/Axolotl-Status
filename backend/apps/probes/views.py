@@ -583,6 +583,54 @@ class EpisodeViewSet(viewsets.ReadOnlyModelViewSet):
             episode.save(update_fields=["human_confirmed_at", "human_confirmed_by", "updated_at"])
         return Response(self.get_serializer(episode).data)
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[IsAuthenticated, EditorPermission],
+    )
+    def escalate(self, request, pk=None):
+        from apps.incidents.models import (
+            Incident,
+            IncidentComponent,
+            IncidentEpisode,
+            Severity,
+        )
+        from apps.incidents.serializers import IncidentSerializer
+        from apps.statuspage.models import Component
+
+        episode = self.get_object()
+        incident_id = request.data.get("incident_id")
+        if incident_id:
+            incident = get_object_or_404(Incident, pk=incident_id)
+        else:
+            severity = request.data.get("severity", Severity.MEDIUM)
+            if severity not in Severity.values:
+                raise ValidationError({"severity": ["Unknown severity."]})
+            incident = Incident.objects.create(
+                title=request.data.get("title") or f"{episode.probe.name} is failing",
+                summary=request.data.get("summary", ""),
+                severity=severity,
+                started_at=episode.started_at,
+                detected_at=episode.state_changed_at,
+                created_by=request.user,
+            )
+
+        IncidentEpisode.objects.get_or_create(incident=incident, episode=episode)
+        episode.incident = incident
+        episode.save(update_fields=["incident", "updated_at"])
+
+        component_ids = request.data.get("component_ids") or []
+        status_value = request.data.get("component_status", "degraded_performance")
+        for component_id in component_ids:
+            component = get_object_or_404(Component, pk=component_id)
+            IncidentComponent.objects.update_or_create(
+                incident=incident,
+                component=component,
+                defaults={"status": status_value},
+            )
+        return Response(IncidentSerializer(incident).data)
+
 
 class TagViewSet(viewsets.ModelViewSet):
     queryset = Tag.objects.all()
@@ -620,6 +668,9 @@ class StatusBarView(APIView):
             .distinct()
             .count()
         )
+        from apps.incidents.models import Incident
+
+        open_incidents = Incident.objects.filter(resolved_at__isnull=True).count()
 
         node = (
             WorkerHeartbeat.objects.filter(node__startswith="probe_worker")
@@ -667,6 +718,7 @@ class StatusBarView(APIView):
                 "failing_probes": counts["failing"],
                 "pending_probes": counts["pending"],
                 "unconfirmed_episodes": unconfirmed,
+                "open_incidents": open_incidents,
                 "flapping_episodes": flapping,
                 "blind_probes": blind,
                 "maintenance_probes": counts["maintenance"],

@@ -11,6 +11,7 @@ from apps.accounts.views import (
     MeView,
     PasswordChangeView,
 )
+from apps.incidents.views import AutoEscalationRuleViewSet, IncidentViewSet
 from apps.probes.views import (
     ArtifactDownloadView,
     EpisodeViewSet,
@@ -19,12 +20,17 @@ from apps.probes.views import (
     StatusBarView,
     TagViewSet,
 )
+from apps.statuspage.views import ComponentViewSet, StatusPageViewSet
 
 router = DefaultRouter(trailing_slash=False)
 router.register("probes", ProbeViewSet, basename="probe")
 router.register("episodes", EpisodeViewSet, basename="episode")
 router.register("tags", TagViewSet, basename="tag")
 router.register("auth/tokens", APITokenViewSet, basename="api-token")
+router.register("status-pages", StatusPageViewSet, basename="status-page")
+router.register("components", ComponentViewSet, basename="component")
+router.register("incidents", IncidentViewSet, basename="incident")
+router.register("auto-escalation-rules", AutoEscalationRuleViewSet, basename="auto-escalation-rule")
 
 urlpatterns = [
     path("auth/csrf", CsrfView.as_view(), name="auth-csrf"),

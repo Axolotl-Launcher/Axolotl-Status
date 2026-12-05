@@ -407,6 +407,7 @@ class StatusCountsSerializer(serializers.Serializer):
     failing_probes = serializers.IntegerField()
     pending_probes = serializers.IntegerField()
     unconfirmed_episodes = serializers.IntegerField()
+    open_incidents = serializers.IntegerField()
     flapping_episodes = serializers.IntegerField()
     blind_probes = serializers.IntegerField()
     maintenance_probes = serializers.IntegerField()

@@ -33,6 +33,8 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.probes",
     "apps.heartbeats",
+    "apps.statuspage",
+    "apps.incidents",
 ]
 
 MIDDLEWARE = [
@@ -158,6 +160,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min",
         "push": "20/s",
+        "subscribe": "10/min",
     },
 }
 
@@ -188,7 +191,10 @@ AXOLOTL = {
     "PARTITION_DAYS_AHEAD": env_int("PARTITION_DAYS_AHEAD", 7),
     "SNAPSHOT_INTERVAL_SECONDS": env_int("SNAPSHOT_INTERVAL_SECONDS", 30),
     "SNAPSHOT_STALE_SECONDS": env_int("SNAPSHOT_STALE_SECONDS", 120),
+    "PUBLIC_BASE_URL": env("PUBLIC_BASE_URL", "http://localhost:8000"),
 }
+
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "status@localhost")
 
 for _key in ("DATA_DIR",):
     Path(AXOLOTL[_key]).mkdir(parents=True, exist_ok=True)
