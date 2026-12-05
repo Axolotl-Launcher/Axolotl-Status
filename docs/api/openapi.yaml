@@ -1,0 +1,1891 @@
+openapi: 3.0.3
+info:
+  title: Axolotl Status API
+  version: 1.0.0
+  description: Internal monitoring, status page and incident management API.
+paths:
+  /api/push/{token}:
+    get:
+      operationId: api_push_retrieve
+      description: Public push endpoint. Any status other than ``up`` is treated as
+        down.
+      parameters:
+      - in: query
+        name: msg
+        schema:
+          type: string
+        description: Human readable status message.
+      - in: query
+        name: ping
+        schema:
+          type: number
+          format: float
+        description: Reported latency in milliseconds.
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: Any value other than "up" is treated as down.
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushIngestResponse'
+          description: ''
+    post:
+      operationId: api_push_create
+      description: Public push endpoint. Any status other than ``up`` is treated as
+        down.
+      parameters:
+      - in: query
+        name: msg
+        schema:
+          type: string
+        description: Human readable status message.
+      - in: query
+        name: ping
+        schema:
+          type: number
+          format: float
+        description: Reported latency in milliseconds.
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: Any value other than "up" is treated as down.
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushIngestResponse'
+          description: ''
+  /api/v1/auth/csrf:
+    get:
+      operationId: auth_csrf_retrieve
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResponse'
+          description: ''
+  /api/v1/auth/login:
+    post:
+      operationId: auth_login_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/auth/logout:
+    post:
+      operationId: auth_logout_create
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/me:
+    get:
+      operationId: auth_me_retrieve
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/auth/password:
+    post:
+      operationId: auth_password_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/tokens/:
+    get:
+      operationId: auth_tokens_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAPITokenList'
+          description: ''
+    post:
+      operationId: auth_tokens_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/APITokenCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/APITokenCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/APITokenCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APITokenIssued'
+          description: ''
+  /api/v1/auth/tokens/{id}/:
+    delete:
+      operationId: auth_tokens_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this api token.
+        required: true
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/episodes/:
+    get:
+      operationId: episodes_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - episodes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEpisodeList'
+          description: ''
+  /api/v1/episodes/{id}/:
+    get:
+      operationId: episodes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - episodes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Episode'
+          description: ''
+  /api/v1/episodes/{id}/confirm/:
+    post:
+      operationId: episodes_confirm_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - episodes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Episode'
+          description: ''
+  /api/v1/health:
+    get:
+      operationId: health_retrieve
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+          description: ''
+  /api/v1/probes/:
+    get:
+      operationId: probes_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProbeList'
+          description: ''
+    post:
+      operationId: probes_create
+      tags:
+      - probes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProbeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProbeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+          description: ''
+  /api/v1/probes/{id}/:
+    get:
+      operationId: probes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+          description: ''
+    put:
+      operationId: probes_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProbeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProbeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+          description: ''
+    patch:
+      operationId: probes_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProbeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProbeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProbeRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+          description: ''
+    delete:
+      operationId: probes_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/probes/{id}/certificates/:
+    get:
+      operationId: probes_certificates_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/probes/{id}/heartbeats/:
+    get:
+      operationId: probes_heartbeats_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeartbeatPage'
+          description: ''
+  /api/v1/probes/{id}/pause/:
+    post:
+      operationId: probes_pause_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+          description: ''
+  /api/v1/probes/{id}/push-token/rotate/:
+    post:
+      operationId: probes_push_token_rotate_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushTokenRotated'
+          description: ''
+  /api/v1/probes/{id}/resume/:
+    post:
+      operationId: probes_resume_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Probe'
+          description: ''
+  /api/v1/probes/{id}/secrets/:
+    get:
+      operationId: probes_secrets_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProbeSecretList'
+          description: ''
+  /api/v1/probes/{id}/secrets/{key}/:
+    put:
+      operationId: probes_secrets_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: key
+        schema:
+          type: string
+          pattern: ^[a-z0-9_]+$
+        required: true
+      tags:
+      - probes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeSecretWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProbeSecretWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProbeSecretWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+    delete:
+      operationId: probes_secrets_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: key
+        schema:
+          type: string
+          pattern: ^[a-z0-9_]+$
+        required: true
+      tags:
+      - probes
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/status-bar:
+    get:
+      operationId: status_bar_retrieve
+      tags:
+      - status-bar
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusCounts'
+          description: ''
+  /api/v1/tags/:
+    get:
+      operationId: tags_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - tags
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTagList'
+          description: ''
+    post:
+      operationId: tags_create
+      tags:
+      - tags
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+          description: ''
+  /api/v1/tags/{id}/:
+    get:
+      operationId: tags_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - tags
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+          description: ''
+    put:
+      operationId: tags_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - tags
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+          description: ''
+    patch:
+      operationId: tags_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - tags
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTagRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTagRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTagRequest'
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+          description: ''
+    delete:
+      operationId: tags_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - tags
+      security:
+      - cookieAuth: []
+      - ApiToken: []
+      responses:
+        '204':
+          description: No response body
+components:
+  schemas:
+    APIToken:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        token_prefix:
+          type: string
+          readOnly: true
+        scopes:
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - expires_at
+      - id
+      - last_used_at
+      - name
+      - revoked_at
+      - scopes
+      - token_prefix
+    APITokenCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScopesEnum'
+          default:
+          - read
+          minItems: 1
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - name
+    APITokenIssued:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        token_prefix:
+          type: string
+          readOnly: true
+        scopes:
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        key:
+          type: string
+          description: Plaintext token. Shown only once.
+      required:
+      - created_at
+      - expires_at
+      - id
+      - key
+      - last_used_at
+      - name
+      - revoked_at
+      - scopes
+      - token_prefix
+    CauseErrorClassEnum:
+      enum:
+      - timeout
+      - dns
+      - tls
+      - tcp
+      - http_status
+      - assertion
+      - script_exception
+      - resource_exceeded
+      - config
+      - node_unreachable
+      - none
+      type: string
+      description: |-
+        * `timeout` - timeout
+        * `dns` - dns
+        * `tls` - tls
+        * `tcp` - tcp
+        * `http_status` - http_status
+        * `assertion` - assertion
+        * `script_exception` - script_exception
+        * `resource_exceeded` - resource_exceeded
+        * `config` - config
+        * `node_unreachable` - node_unreachable
+        * `none` - none
+    CsrfResponse:
+      type: object
+      properties:
+        csrf_token:
+          type: string
+      required:
+      - csrf_token
+    Episode:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        probe:
+          type: integer
+          readOnly: true
+        probe_name:
+          type: string
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state_changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        duration_seconds:
+          type: integer
+          readOnly: true
+        cause_error_class:
+          allOf:
+          - $ref: '#/components/schemas/CauseErrorClassEnum'
+          readOnly: true
+        flapping:
+          type: boolean
+          readOnly: true
+        flap_count:
+          type: integer
+          readOnly: true
+        flap_window_seconds:
+          type: integer
+          readOnly: true
+        maintenance_overlap_seconds:
+          type: integer
+          readOnly: true
+        rule_version:
+          type: integer
+          readOnly: true
+        unconfirmed:
+          type: boolean
+          readOnly: true
+        human_confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        human_confirmed_by:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            username:
+              type: string
+          readOnly: true
+        start_heartbeat_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        end_heartbeat_id:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - cause_error_class
+      - duration_seconds
+      - end_heartbeat_id
+      - ended_at
+      - flap_count
+      - flap_window_seconds
+      - flapping
+      - human_confirmed_at
+      - human_confirmed_by
+      - id
+      - maintenance_overlap_seconds
+      - probe
+      - probe_name
+      - rule_version
+      - start_heartbeat_id
+      - started_at
+      - state
+      - state_changed_at
+      - unconfirmed
+    EpisodeBrief:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state_changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        cause_error_class:
+          allOf:
+          - $ref: '#/components/schemas/CauseErrorClassEnum'
+          readOnly: true
+        flapping:
+          type: boolean
+          readOnly: true
+        unconfirmed:
+          type: boolean
+          readOnly: true
+      required:
+      - cause_error_class
+      - flapping
+      - id
+      - started_at
+      - state
+      - state_changed_at
+      - unconfirmed
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        database:
+          type: boolean
+        worker:
+          type: object
+          additionalProperties: {}
+        generated_at:
+          type: string
+          format: date-time
+      required:
+      - database
+      - generated_at
+      - status
+      - worker
+    Heartbeat:
+      type: object
+      properties:
+        id:
+          type: integer
+        probe_id:
+          type: integer
+        checked_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+        status_code:
+          type: integer
+        important:
+          type: boolean
+        msg:
+          type: string
+        latency_ms:
+          type: integer
+          nullable: true
+        dns_ms:
+          type: integer
+          nullable: true
+        tcp_ms:
+          type: integer
+          nullable: true
+        tls_ms:
+          type: integer
+          nullable: true
+        ttfb_ms:
+          type: integer
+          nullable: true
+        http_status:
+          type: integer
+          nullable: true
+        error_class:
+          type: string
+        retries:
+          type: integer
+        confirmation_count:
+          type: integer
+        recovery_count:
+          type: integer
+        probe_node:
+          type: string
+        script_version:
+          type: integer
+          nullable: true
+        duration:
+          type: integer
+          nullable: true
+        payload: {}
+        artifact_ref:
+          nullable: true
+      required:
+      - artifact_ref
+      - checked_at
+      - confirmation_count
+      - dns_ms
+      - duration
+      - error_class
+      - http_status
+      - id
+      - important
+      - latency_ms
+      - msg
+      - payload
+      - probe_id
+      - probe_node
+      - recovery_count
+      - retries
+      - script_version
+      - status
+      - status_code
+      - tcp_ms
+      - tls_ms
+      - ttfb_ms
+    HeartbeatPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Heartbeat'
+        next_cursor:
+          type: string
+          nullable: true
+        has_more:
+          type: boolean
+      required:
+      - has_more
+      - next_cursor
+      - results
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+        password:
+          type: string
+          minLength: 1
+      required:
+      - password
+      - username
+    PaginatedAPITokenList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/APIToken'
+    PaginatedEpisodeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Episode'
+    PaginatedProbeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Probe'
+    PaginatedProbeSecretList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProbeSecret'
+    PaginatedTagList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+    PasswordChangeRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+        new_password:
+          type: string
+          minLength: 1
+      required:
+      - current_password
+      - new_password
+    PatchedProbeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        paused:
+          type: boolean
+        interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        timeout:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        max_retries:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        retry_interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        retry_only_on_status_code_failure:
+          type: boolean
+        resend_interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        upside_down:
+          type: boolean
+        confirmation_k:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        confirmation_t:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        recovery_m:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        recovery_t:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        flap_window_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        flap_threshold:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        dedupe_window_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        options: {}
+        assertions: {}
+        tag_ids:
+          type: array
+          items:
+            type: integer
+            writeOnly: true
+          writeOnly: true
+    PatchedTagRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        color:
+          type: string
+          minLength: 1
+          maxLength: 7
+    Probe:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 128
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        paused:
+          type: boolean
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        timeout:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        max_retries:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        retry_interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        retry_only_on_status_code_failure:
+          type: boolean
+        resend_interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        upside_down:
+          type: boolean
+        confirmation_k:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        confirmation_t:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        recovery_m:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        recovery_t:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        flap_window_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        flap_threshold:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        dedupe_window_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        rule_version:
+          type: integer
+          readOnly: true
+        options: {}
+        assertions: {}
+        status:
+          type: string
+          readOnly: true
+        status_code:
+          type: integer
+          readOnly: true
+        runtime:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        open_episode:
+          allOf:
+          - $ref: '#/components/schemas/EpisodeBrief'
+          readOnly: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+          readOnly: true
+        current_script_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        push_token_prefix:
+          type: string
+          readOnly: true
+        push_token:
+          type: string
+          nullable: true
+          readOnly: true
+        probe_node:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - archived_at
+      - created_at
+      - current_script_version
+      - id
+      - name
+      - open_episode
+      - probe_node
+      - push_token
+      - push_token_prefix
+      - rule_version
+      - runtime
+      - status
+      - status_code
+      - tags
+      - type
+      - updated_at
+    ProbeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        paused:
+          type: boolean
+        interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        timeout:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        max_retries:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        retry_interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        retry_only_on_status_code_failure:
+          type: boolean
+        resend_interval:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        upside_down:
+          type: boolean
+        confirmation_k:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        confirmation_t:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        recovery_m:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        recovery_t:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        flap_window_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        flap_threshold:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        dedupe_window_seconds:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        options: {}
+        assertions: {}
+        tag_ids:
+          type: array
+          items:
+            type: integer
+            writeOnly: true
+          writeOnly: true
+      required:
+      - name
+      - type
+    ProbeSecret:
+      type: object
+      properties:
+        key:
+          type: string
+        has_value:
+          type: boolean
+        rotated_at:
+          type: string
+          format: date-time
+      required:
+      - has_value
+      - key
+      - rotated_at
+    ProbeSecretWriteRequest:
+      type: object
+      properties:
+        value:
+          type: string
+          minLength: 1
+      required:
+      - value
+    PushIngestResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        heartbeat_id:
+          type: integer
+        duplicate:
+          type: boolean
+      required:
+      - ok
+    PushTokenRotated:
+      type: object
+      properties:
+        push_token:
+          type: string
+        push_token_prefix:
+          type: string
+        rotated_at:
+          type: string
+          format: date-time
+      required:
+      - push_token
+      - push_token_prefix
+      - rotated_at
+    ScopesEnum:
+      enum:
+      - read
+      - write
+      type: string
+      description: |-
+        * `read` - read
+        * `write` - write
+    StateEnum:
+      enum:
+      - open
+      - closed
+      type: string
+      description: |-
+        * `open` - open
+        * `closed` - closed
+    StatusCounts:
+      type: object
+      description: Schema helper for the status bar payload.
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        stale:
+          type: boolean
+        failing_probes:
+          type: integer
+        pending_probes:
+          type: integer
+        unconfirmed_episodes:
+          type: integer
+        flapping_episodes:
+          type: integer
+        blind_probes:
+          type: integer
+        maintenance_probes:
+          type: integer
+        node:
+          type: object
+          additionalProperties: {}
+        top_failures:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - blind_probes
+      - failing_probes
+      - flapping_episodes
+      - generated_at
+      - maintenance_probes
+      - node
+      - pending_probes
+      - stale
+      - top_failures
+      - unconfirmed_episodes
+    Tag:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 64
+        color:
+          type: string
+          maxLength: 7
+      required:
+      - id
+      - name
+    TagRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        color:
+          type: string
+          minLength: 1
+          maxLength: 7
+      required:
+      - name
+    TypeEnum:
+      enum:
+      - http
+      - keyword
+      - json_query
+      - port
+      - ping
+      - dns
+      - tls
+      - push
+      - postgres
+      - mysql
+      - redis
+      - python
+      - manual
+      type: string
+      description: |-
+        * `http` - http
+        * `keyword` - keyword
+        * `json_query` - json_query
+        * `port` - port
+        * `ping` - ping
+        * `dns` - dns
+        * `tls` - tls
+        * `push` - push
+        * `postgres` - postgres
+        * `mysql` - mysql
+        * `redis` - redis
+        * `python` - python
+        * `manual` - manual
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Email address
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+        role:
+          type: string
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - email
+      - id
+      - is_active
+      - permissions
+      - role
+      - username
+  securitySchemes:
+    ApiToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: 'Personal API token: `Token <key>`.'
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid

@@ -1,0 +1,47 @@
+[project]
+name = "axolotl-status"
+version = "0.1.0"
+description = "Internal monitoring, status page and incident management service"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "django>=5.2,<5.3",
+    "djangorestframework>=3.15,<3.17",
+    "drf-spectacular>=0.28,<0.29",
+    "django-cors-headers>=4.4,<5",
+    "psycopg[binary]>=3.2,<3.3",
+    "cryptography>=43,<46",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.16",
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+]
+
+[tool.uv]
+# This is a deployable project, not a distributable package.
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "DJ", "RUF"]
+# RUF012 flags Django/DRF class attributes such as Meta.options, indexes and
+# permission_classes, which are intentionally mutable class-level values.
+ignore = ["RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.dev"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra -p no:cacheprovider"

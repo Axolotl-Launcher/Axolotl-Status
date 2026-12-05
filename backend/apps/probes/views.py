@@ -1,0 +1,557 @@
+"""Probe, episode, status bar and push ingestion endpoints."""
+
+from datetime import timedelta
+
+from django.db import connection
+from django.db.models import Count, Prefetch, Q
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from apps.accounts.permissions import EditorPermission, ViewerPermission
+from apps.heartbeats.models import Heartbeat
+from engine.persist import record_beat
+from engine.state_machine import BeatOutcome
+
+from .crypto import encrypt
+from .enums import BlindSpotReason, EpisodeState, ProbeType, Status
+from .models import BlindSpot, Episode, Probe, ProbeSecret, Tag, WorkerHeartbeat
+from .serializers import (
+    EpisodeSerializer,
+    HealthResponseSerializer,
+    HeartbeatPageSerializer,
+    HeartbeatSerializer,
+    ProbeSecretSerializer,
+    ProbeSecretWriteSerializer,
+    ProbeSerializer,
+    PushIngestResponseSerializer,
+    PushTokenRotatedSerializer,
+    StatusCountsSerializer,
+    TagSerializer,
+)
+from .tokens import generate_push_token, hash_push_token
+
+_STATUS_BY_NAME = {label: value for value, label in Status.choices}
+_ORDERING_FIELDS = {"name", "status", "last_heartbeat_at", "created_at", "updated_at"}
+_PUSH_PARAMETERS = [
+    OpenApiParameter(
+        "msg",
+        OpenApiTypes.STR,
+        OpenApiParameter.QUERY,
+        description="Human readable status message.",
+    ),
+    OpenApiParameter(
+        "ping",
+        OpenApiTypes.FLOAT,
+        OpenApiParameter.QUERY,
+        description="Reported latency in milliseconds.",
+    ),
+    OpenApiParameter(
+        "status",
+        OpenApiTypes.STR,
+        OpenApiParameter.QUERY,
+        description='Any value other than "up" is treated as down.',
+    ),
+]
+
+
+def _bool_param(request, name: str) -> bool | None:
+    raw = request.query_params.get(name)
+    if raw is None:
+        return None
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _datetime_param(request, name: str):
+    raw = request.query_params.get(name)
+    if not raw:
+        return None
+    parsed = parse_datetime(raw)
+    if parsed is None:
+        raise ValidationError({name: ["Must be an ISO 8601 datetime."]})
+    if timezone.is_naive(parsed):
+        parsed = timezone.make_aware(parsed, timezone.utc)
+    return parsed
+
+
+class ProbeViewSet(viewsets.ModelViewSet):
+    serializer_class = ProbeSerializer
+    lookup_value_regex = r"\d+"
+
+    _READ_ACTIONS = {"list", "retrieve", "heartbeats", "secrets", "certificates"}
+
+    def get_permissions(self):
+        if self.action in self._READ_ACTIONS:
+            return [IsAuthenticated(), ViewerPermission()]
+        return [IsAuthenticated(), EditorPermission()]
+
+    def get_queryset(self):
+        queryset = Probe.objects.prefetch_related(
+            "tags",
+            Prefetch(
+                "episodes",
+                queryset=Episode.objects.filter(state=EpisodeState.OPEN),
+                to_attr="open_episodes",
+            ),
+        )
+
+        if not _bool_param(self.request, "include_archived"):
+            queryset = queryset.filter(archived_at__isnull=True)
+
+        status_name = self.request.query_params.get("status")
+        if status_name:
+            if status_name not in _STATUS_BY_NAME:
+                raise ValidationError({"status": ["Unknown status filter."]})
+            queryset = queryset.filter(status=_STATUS_BY_NAME[status_name])
+
+        probe_type = self.request.query_params.get("type")
+        if probe_type:
+            if probe_type not in ProbeType.values:
+                raise ValidationError({"type": ["Unknown probe type."]})
+            queryset = queryset.filter(type=probe_type)
+
+        tag = self.request.query_params.get("tag")
+        if tag:
+            queryset = queryset.filter(tags__name=tag)
+
+        paused = _bool_param(self.request, "paused")
+        if paused is not None:
+            queryset = queryset.filter(paused=paused)
+
+        search = self.request.query_params.get("q")
+        if search:
+            queryset = queryset.filter(name__icontains=search)
+
+        ordering = self.request.query_params.get("ordering")
+        if ordering:
+            field = ordering.removeprefix("-")
+            if field not in _ORDERING_FIELDS:
+                raise ValidationError({"ordering": ["Unsupported ordering field."]})
+            queryset = queryset.order_by(ordering, "id")
+        return queryset
+
+    def perform_create(self, serializer):
+        probe = serializer.save(created_by=self.request.user)
+        if probe.type == ProbeType.PUSH and not probe.push_token_hash:
+            self._issue_push_token(probe)
+
+    def perform_update(self, serializer):
+        probe = serializer.save()
+        if probe.type == ProbeType.PUSH and not probe.push_token_hash:
+            self._issue_push_token(probe)
+
+    def perform_destroy(self, instance):
+        now = timezone.now()
+        instance.archived_at = now
+        instance.paused = True
+        instance.save(update_fields=["archived_at", "paused", "updated_at"])
+        BlindSpot.objects.filter(probe=instance, ended_at__isnull=True).update(
+            ended_at=now, reason=BlindSpotReason.ARCHIVED
+        )
+
+    @staticmethod
+    def _issue_push_token(probe: Probe) -> None:
+        plaintext, digest, prefix = generate_push_token()
+        probe.push_token_hash = digest
+        probe.push_token_prefix = prefix
+        probe.push_token_rotated_at = timezone.now()
+        probe.save(
+            update_fields=[
+                "push_token_hash",
+                "push_token_prefix",
+                "push_token_rotated_at",
+                "updated_at",
+            ]
+        )
+        probe._plaintext_push_token = plaintext
+
+    @extend_schema(request=None, responses=ProbeSerializer)
+    @action(detail=True, methods=["post"])
+    def pause(self, request, pk=None):
+        probe = self.get_object()
+        if not probe.paused:
+            probe.paused = True
+            probe.save(update_fields=["paused", "updated_at"])
+            BlindSpot.objects.get_or_create(
+                probe=probe,
+                ended_at__isnull=True,
+                defaults={"started_at": timezone.now(), "reason": BlindSpotReason.PAUSED},
+            )
+        return Response(self.get_serializer(probe).data)
+
+    @extend_schema(request=None, responses=ProbeSerializer)
+    @action(detail=True, methods=["post"])
+    def resume(self, request, pk=None):
+        probe = self.get_object()
+        if probe.paused:
+            probe.paused = False
+            probe.save(update_fields=["paused", "updated_at"])
+            BlindSpot.objects.filter(
+                probe=probe, ended_at__isnull=True, reason=BlindSpotReason.PAUSED
+            ).update(ended_at=timezone.now())
+        return Response(self.get_serializer(probe).data)
+
+    @extend_schema(responses=HeartbeatPageSerializer)
+    @action(detail=True, methods=["get"])
+    def heartbeats(self, request, pk=None):
+        from api.pagination import HeartbeatCursorPagination
+
+        probe = self.get_object()
+        queryset = Heartbeat.objects.filter(probe_id=probe.id)
+
+        status_name = request.query_params.get("status")
+        if status_name:
+            if status_name not in _STATUS_BY_NAME:
+                raise ValidationError({"status": ["Unknown status filter."]})
+            queryset = queryset.filter(status=_STATUS_BY_NAME[status_name])
+
+        important = _bool_param(request, "important")
+        if important is not None:
+            queryset = queryset.filter(important=important)
+
+        start = _datetime_param(request, "from")
+        if start:
+            queryset = queryset.filter(checked_at__gte=start)
+        end = _datetime_param(request, "to")
+        if end:
+            queryset = queryset.filter(checked_at__lt=end)
+
+        paginator = HeartbeatCursorPagination()
+        page = paginator.paginate_queryset(queryset, request, view=self)
+        serializer = HeartbeatSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+    @extend_schema(responses=ProbeSecretSerializer(many=True))
+    @action(detail=True, methods=["get"])
+    def secrets(self, request, pk=None):
+        probe = self.get_object()
+        return Response(
+            [
+                {
+                    "key": secret.key,
+                    "has_value": True,
+                    "rotated_at": secret.rotated_at,
+                }
+                for secret in probe.secrets.all()
+            ]
+        )
+
+    @extend_schema(request=ProbeSecretWriteSerializer, responses={204: None})
+    @action(
+        detail=True,
+        methods=["put"],
+        url_path=r"secrets/(?P<key>[a-z0-9_]+)",
+    )
+    def set_secret(self, request, pk=None, key=None):
+        probe = self.get_object()
+        value = request.data.get("value")
+        if not isinstance(value, str) or not value:
+            raise ValidationError({"value": ["A non-empty string is required."]})
+        ProbeSecret.objects.update_or_create(
+            probe=probe,
+            key=key,
+            defaults={"ciphertext": encrypt(value)},
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=None, responses={204: None})
+    @action(
+        detail=True,
+        methods=["delete"],
+        url_path=r"secrets/(?P<key>[a-z0-9_]+)",
+    )
+    def delete_secret(self, request, pk=None, key=None):
+        probe = self.get_object()
+        ProbeSecret.objects.filter(probe=probe, key=key).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=None, responses=PushTokenRotatedSerializer)
+    @action(detail=True, methods=["post"], url_path="push-token/rotate")
+    def rotate_push_token(self, request, pk=None):
+        probe = self.get_object()
+        if probe.type != ProbeType.PUSH:
+            raise ValidationError({"type": ["Only push probes own a push token."]})
+        self._issue_push_token(probe)
+        return Response(
+            {
+                "push_token": probe._plaintext_push_token,
+                "push_token_prefix": probe.push_token_prefix,
+                "rotated_at": probe.push_token_rotated_at,
+            }
+        )
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @action(detail=True, methods=["get"])
+    def certificates(self, request, pk=None):
+        # Certificate expiry collection is implemented with the TLS executor.
+        return Response({"certificates": []})
+
+
+class EpisodeViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = EpisodeSerializer
+    permission_classes = [IsAuthenticated, ViewerPermission]
+    lookup_value_regex = r"\d+"
+
+    def get_queryset(self):
+        queryset = Episode.objects.select_related("probe", "human_confirmed_by")
+
+        state_param = self.request.query_params.get("state")
+        if state_param:
+            if state_param not in EpisodeState.values:
+                raise ValidationError({"state": ["Unknown episode state."]})
+            queryset = queryset.filter(state=state_param)
+
+        probe_id = self.request.query_params.get("probe_id")
+        if probe_id:
+            if not probe_id.isdigit():
+                raise ValidationError({"probe_id": ["Must be an integer."]})
+            queryset = queryset.filter(probe_id=int(probe_id))
+
+        unconfirmed = _bool_param(self.request, "unconfirmed")
+        if unconfirmed is True:
+            queryset = queryset.filter(state=EpisodeState.OPEN, human_confirmed_at__isnull=True)
+        elif unconfirmed is False:
+            queryset = queryset.exclude(state=EpisodeState.OPEN, human_confirmed_at__isnull=True)
+
+        flapping = _bool_param(self.request, "flapping")
+        if flapping is not None:
+            queryset = queryset.filter(flapping=flapping)
+
+        start = _datetime_param(self.request, "from")
+        if start:
+            queryset = queryset.filter(started_at__gte=start)
+        end = _datetime_param(self.request, "to")
+        if end:
+            queryset = queryset.filter(started_at__lt=end)
+        return queryset
+
+    @extend_schema(request=None, responses=EpisodeSerializer)
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[IsAuthenticated, EditorPermission],
+    )
+    def confirm(self, request, pk=None):
+        episode = self.get_object()
+        if episode.state != EpisodeState.OPEN:
+            raise ValidationError({"state": ["Only open episodes can be confirmed."]})
+        if episode.human_confirmed_at is None:
+            episode.human_confirmed_at = timezone.now()
+            episode.human_confirmed_by = request.user
+            episode.save(update_fields=["human_confirmed_at", "human_confirmed_by", "updated_at"])
+        return Response(self.get_serializer(episode).data)
+
+
+class TagViewSet(viewsets.ModelViewSet):
+    queryset = Tag.objects.all()
+    serializer_class = TagSerializer
+    permission_classes = [IsAuthenticated, EditorPermission]
+    lookup_value_regex = r"\d+"
+
+
+class StatusBarView(APIView):
+    permission_classes = [IsAuthenticated, ViewerPermission]
+
+    @extend_schema(responses=StatusCountsSerializer)
+    def get(self, request):
+        now = timezone.now()
+        active = Probe.objects.filter(archived_at__isnull=True)
+        counts = active.aggregate(
+            failing=Count("id", filter=Q(status=Status.DOWN)),
+            pending=Count("id", filter=Q(status=Status.PENDING)),
+            maintenance=Count("id", filter=Q(status=Status.MAINTENANCE)),
+        )
+
+        unconfirmed = Episode.objects.filter(
+            state=EpisodeState.OPEN,
+            human_confirmed_at__isnull=True,
+            probe__archived_at__isnull=True,
+        ).count()
+        flapping = Episode.objects.filter(
+            state=EpisodeState.OPEN,
+            flapping=True,
+            probe__archived_at__isnull=True,
+        ).count()
+        blind = (
+            BlindSpot.objects.filter(ended_at__isnull=True, probe__archived_at__isnull=True)
+            .values("probe_id")
+            .distinct()
+            .count()
+        )
+
+        node = (
+            WorkerHeartbeat.objects.filter(node__startswith="probe_worker")
+            .order_by("-last_seen_at")
+            .first()
+        )
+        if node is None:
+            node_status = "down"
+        elif (now - node.last_seen_at) <= timedelta(seconds=45):
+            node_status = "healthy"
+        else:
+            node_status = "down"
+
+        failures = list(
+            active.filter(status__in=[Status.DOWN, Status.PENDING])
+            .order_by("-last_status_change_at")[:10]
+            .prefetch_related(
+                Prefetch(
+                    "episodes",
+                    queryset=Episode.objects.filter(state=EpisodeState.OPEN),
+                    to_attr="open_episodes",
+                )
+            )
+        )
+        top_failures = []
+        for probe in failures:
+            episode = probe.open_episodes[0] if probe.open_episodes else None
+            top_failures.append(
+                {
+                    "probe_id": probe.id,
+                    "name": probe.name,
+                    "status": probe.get_status_display(),
+                    "error_class": episode.cause_error_class if episode else "none",
+                    "since": episode.started_at if episode else probe.last_status_change_at,
+                    "episode_id": episode.id if episode else None,
+                    "unconfirmed": (episode.human_confirmed_at is None if episode else False),
+                    "flapping": episode.flapping if episode else False,
+                }
+            )
+
+        return Response(
+            {
+                "generated_at": now,
+                "stale": False,
+                "failing_probes": counts["failing"],
+                "pending_probes": counts["pending"],
+                "unconfirmed_episodes": unconfirmed,
+                "flapping_episodes": flapping,
+                "blind_probes": blind,
+                "maintenance_probes": counts["maintenance"],
+                "node": {
+                    "status": node_status,
+                    "last_seen_at": node.last_seen_at if node else None,
+                    "running_count": node.running_count if node else 0,
+                    "queue_depth": node.queue_depth if node else 0,
+                    "python_running": node.python_running if node else 0,
+                    "skipped_total": node.skipped_total if node else 0,
+                    "clock_skew_ms": node.clock_skew_ms if node else 0,
+                },
+                "top_failures": top_failures,
+            }
+        )
+
+
+class HealthView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=HealthResponseSerializer)
+    def get(self, request):
+        now = timezone.now()
+        database_ok = True
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        except Exception:  # health checks must never raise
+            database_ok = False
+
+        node = (
+            WorkerHeartbeat.objects.filter(node__startswith="probe_worker")
+            .order_by("-last_seen_at")
+            .first()
+        )
+        worker_ok = node is not None and (now - node.last_seen_at) <= timedelta(seconds=45)
+
+        return Response(
+            {
+                "status": "ok" if database_ok and worker_ok else "degraded",
+                "database": database_ok,
+                "worker": {
+                    "healthy": worker_ok,
+                    "last_seen_at": node.last_seen_at if node else None,
+                },
+                "generated_at": now,
+            }
+        )
+
+
+class PushIngestView(APIView):
+    """Public push endpoint. Any status other than ``up`` is treated as down."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "push"
+
+    @extend_schema(
+        parameters=_PUSH_PARAMETERS,
+        request=None,
+        responses=PushIngestResponseSerializer,
+    )
+    def get(self, request, token: str):
+        return self._ingest(request, token)
+
+    @extend_schema(
+        parameters=_PUSH_PARAMETERS,
+        request=None,
+        responses=PushIngestResponseSerializer,
+    )
+    def post(self, request, token: str):
+        return self._ingest(request, token)
+
+    def _ingest(self, request, token: str):
+        probe = Probe.objects.filter(
+            push_token_hash=hash_push_token(token),
+            type=ProbeType.PUSH,
+            archived_at__isnull=True,
+            paused=False,
+        ).first()
+        if probe is None:
+            raise NotFound("Unknown push token.")
+
+        now = timezone.now()
+        second_start = now.replace(microsecond=0)
+        if Heartbeat.objects.filter(
+            probe_id=probe.id,
+            checked_at__gte=second_start,
+            checked_at__lt=second_start + timedelta(seconds=1),
+        ).exists():
+            return Response({"ok": True, "duplicate": True})
+
+        status_param = request.query_params.get("status", "up")
+        ok = status_param == "up"
+
+        latency_ms = None
+        ping_raw = request.query_params.get("ping")
+        if ping_raw not in (None, ""):
+            try:
+                latency_ms = round(float(ping_raw))
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({"ping": ["Must be numeric."]}) from exc
+            if latency_ms < 0:
+                raise ValidationError({"ping": ["Must be non-negative."]})
+
+        msg = request.query_params.get("msg", "OK")[:1000]
+        duration = None
+        if probe.last_heartbeat_at is not None:
+            duration = max(0, int((now - probe.last_heartbeat_at).total_seconds()))
+
+        heartbeat = record_beat(
+            probe.id,
+            BeatOutcome(checked_at=now, ok=ok, error_class="none"),
+            probe_node=probe.probe_node,
+            msg=msg,
+            latency_ms=latency_ms,
+            payload={"source": "push"},
+            duration=duration,
+        )
+        return Response({"ok": True, "heartbeat_id": heartbeat.id})
