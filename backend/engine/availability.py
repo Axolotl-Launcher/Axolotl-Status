@@ -7,7 +7,7 @@ from django.db import connection
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.probes.models import BlindSpot, Episode
+from apps.probes.models import BlindSpot, Episode, Probe
 
 WINDOW_SECONDS = {
     "24h": 24 * 3600,
@@ -50,11 +50,21 @@ def _floor_fraction(value: float) -> float:
 
 
 def availability_for_probes(probe_ids, start, end) -> dict[int, dict]:
-    """Primary availability: downtime episodes divided by observed time."""
+    """Primary availability: downtime episodes divided by observed time.
+
+    The observed window starts when the probe was created, so time before
+    monitoring began never counts as uptime.
+    """
     probe_ids = list(probe_ids)
     result = {probe_id: {"down_seconds": 0.0, "blind_seconds": 0.0} for probe_id in probe_ids}
     if not probe_ids:
         return {}
+    starts = {
+        probe_id: max(start, created_at)
+        for probe_id, created_at in Probe.objects.filter(id__in=probe_ids).values_list(
+            "id", "created_at"
+        )
+    }
 
     episodes = (
         Episode.objects.filter(probe_id__in=probe_ids, started_at__lt=end)
@@ -62,7 +72,7 @@ def availability_for_probes(probe_ids, start, end) -> dict[int, dict]:
         .values_list("probe_id", "started_at", "ended_at", "maintenance_overlap_seconds")
     )
     for probe_id, started_at, ended_at, maintenance_overlap in episodes:
-        down = _clipped_seconds(started_at, ended_at, start, end)
+        down = _clipped_seconds(started_at, ended_at, starts.get(probe_id, start), end)
         down = max(0.0, down - (maintenance_overlap or 0))
         result[probe_id]["down_seconds"] += down
 
@@ -72,10 +82,12 @@ def availability_for_probes(probe_ids, start, end) -> dict[int, dict]:
         .values_list("probe_id", "started_at", "ended_at")
     )
     for probe_id, started_at, ended_at in blind_spots:
-        result[probe_id]["blind_seconds"] += _clipped_seconds(started_at, ended_at, start, end)
+        result[probe_id]["blind_seconds"] += _clipped_seconds(
+            started_at, ended_at, starts.get(probe_id, start), end
+        )
 
-    window_seconds = max(0.0, (end - start).total_seconds())
     for probe_id, item in result.items():
+        window_seconds = max(0.0, (end - starts.get(probe_id, start)).total_seconds())
         observed = window_seconds - item["blind_seconds"]
         if observed <= 0:
             value = None

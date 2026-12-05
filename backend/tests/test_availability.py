@@ -17,14 +17,19 @@ from engine.availability import (
 pytestmark = pytest.mark.django_db
 
 
-def make_probe(name="availability"):
-    return Probe.objects.create(name=name, type=ProbeType.HTTP, interval=60)
+def make_probe(name="availability", created_at=None):
+    probe = Probe.objects.create(name=name, type=ProbeType.HTTP, interval=60)
+    if created_at is not None:
+        # created_at is auto_now_add; backdate it to model a probe that existed earlier.
+        Probe.objects.filter(pk=probe.pk).update(created_at=created_at)
+        probe.refresh_from_db()
+    return probe
 
 
 def test_episode_duration_availability_excludes_blind_spots():
     now = timezone.now().replace(microsecond=0)
     start = now - timedelta(hours=1)
-    probe = make_probe()
+    probe = make_probe(created_at=start - timedelta(days=1))
     Episode.objects.create(
         probe=probe,
         state=EpisodeState.CLOSED,
@@ -46,6 +51,25 @@ def test_episode_duration_availability_excludes_blind_spots():
     assert result["blind_seconds"] == 600
     assert result["value"] == 0.4
     assert result["display"] == "40.000%"
+
+
+def test_time_before_probe_creation_is_not_counted_as_uptime():
+    now = timezone.now().replace(microsecond=0)
+    probe = make_probe(created_at=now - timedelta(hours=1))
+    Episode.objects.create(
+        probe=probe,
+        state=EpisodeState.CLOSED,
+        started_at=now - timedelta(minutes=30),
+        state_changed_at=now - timedelta(minutes=30),
+        ended_at=now,
+        cause_error_class="timeout",
+    )
+
+    # A 90-day window must not dilute 30 minutes down out of 1 hour of monitoring.
+    result = availability_for_probes([probe.id], now - timedelta(days=90), now)[probe.id]
+
+    assert result["window_seconds"] == 3600
+    assert result["value"] == 0.5
 
 
 def test_heartbeat_availability_from_rollups():

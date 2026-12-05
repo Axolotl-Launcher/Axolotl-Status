@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from apps.probes.enums import EpisodeState
 from apps.probes.enums import Status as ProbeStatus
-from apps.probes.models import BlindSpot, Episode, Maintenance, WorkerHeartbeat
+from apps.probes.models import BlindSpot, Episode, Maintenance, Probe, WorkerHeartbeat
 from apps.statuspage.enums import ComponentStatus, Visibility, worst_status
 from apps.statuspage.models import Component, ComponentStatusHistory, Page, Snapshot
 from engine.availability import availability_for_probes
@@ -118,6 +118,8 @@ def daily_bars(component, days: int = 90, now=None) -> list[dict]:
     start = datetime.combine(start_day, dt_time.min, tzinfo=UTC)
 
     probe_ids = list(component.probes.filter(archived_at__isnull=True).values_list("id", flat=True))
+    # Days before a probe existed have no data rather than counting as uptime.
+    created = dict(Probe.objects.filter(id__in=probe_ids).values_list("id", "created_at"))
     episodes = (
         list(
             Episode.objects.filter(probe_id__in=probe_ids, started_at__lt=now)
@@ -155,20 +157,24 @@ def daily_bars(component, days: int = 90, now=None) -> list[dict]:
         day_end = min(day_start + timedelta(days=1), now)
         values: list[float] = []
         for probe_id in probe_ids:
+            observed_from = max(day_start, created.get(probe_id, day_start))
+            if observed_from >= day_end:
+                continue
             down = 0.0
             for pid, started_at, ended_at, overlap in episodes:
                 if pid != probe_id:
                     continue
                 down += max(
                     0.0,
-                    _clipped_seconds(started_at, ended_at, day_start, day_end) - (overlap or 0),
+                    _clipped_seconds(started_at, ended_at, observed_from, day_end)
+                    - (overlap or 0),
                 )
             blind = sum(
-                _clipped_seconds(started_at, ended_at, day_start, day_end)
+                _clipped_seconds(started_at, ended_at, observed_from, day_end)
                 for pid, started_at, ended_at in blind_spots
                 if pid == probe_id
             )
-            observed = (day_end - day_start).total_seconds() - blind
+            observed = (day_end - observed_from).total_seconds() - blind
             if observed <= 0:
                 continue
             values.append(max(0.0, min(1.0, 1 - down / observed)))
