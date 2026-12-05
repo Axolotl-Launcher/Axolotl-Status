@@ -197,6 +197,14 @@ AXOLOTL = {
 
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "status@localhost")
 
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = env_int("EMAIL_PORT", 25)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", 10)
+
 for _key in ("DATA_DIR",):
     Path(AXOLOTL[_key]).mkdir(parents=True, exist_ok=True)
 
