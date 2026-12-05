@@ -1,0 +1,81 @@
+# Axolotl Status
+
+Internal, self-hosted monitoring, status page and incident management service.
+
+The backend is Django + Django REST Framework. The frontend is developed by a
+separate team and consumes the versioned REST API under `/api/v1`.
+
+## Requirements
+
+- Python 3.12
+- PostgreSQL 15+
+- [uv](https://docs.astral.sh/uv/) for dependency management
+
+## Layout
+
+```
+.
+├── backend/                 Django project and applications
+│   ├── api/                 Cross-cutting HTTP layer (routers, errors, pagination)
+│   ├── apps/                Domain applications
+│   │   ├── accounts/        Users, roles, API tokens
+│   │   ├── heartbeats/      Partitioned heartbeat storage and retention helpers
+│   │   └── probes/          Probes, episodes, maintenance, scripts
+│   ├── config/              Settings (base/dev/prod), URLs, WSGI/ASGI
+│   ├── engine/              Probe engine (state machine, scheduling, executors)
+│   └── tests/
+├── docs/api/openapi.yaml    Generated API contract (checked in)
+└── .agents/                 Local agent scratch space (git-ignored)
+```
+
+## Quick start
+
+```bash
+cd backend
+uv sync
+cp .env.example .env          # then edit DATABASE_URL and secrets
+uv run python manage.py migrate
+uv run python manage.py createsuperuser
+uv run python manage.py runserver
+```
+
+The API contract is generated from the code and checked in at
+`docs/api/openapi.yaml`:
+
+```bash
+cd backend
+uv run python manage.py spectacular --file ../docs/api/openapi.yaml --validate
+```
+
+## Common commands
+
+```bash
+make setup        # uv sync
+make lint         # ruff check
+make format       # ruff format + fix
+make test         # pytest
+make check        # django system checks (dev settings)
+make migrate      # apply migrations
+```
+
+## Configuration
+
+All settings are environment variables. See `backend/.env.example` for the full
+list. Production settings refuse to start when required secrets are missing.
+
+## Security notes
+
+- Session authentication with CSRF protection is the primary mechanism; API
+  tokens are available for automation and are hashed at rest.
+- Probe credentials are encrypted with Fernet using `AXOLOTL_SECRET_KEY`, which
+  must be different from `DJANGO_SECRET_KEY`.
+- The public status page is served from a file snapshot so it stays available
+  when the database or the web process is down. It never reports "operational"
+  for unknown data.
+- Probe scripts run in a separate process without database credentials.
+- Never commit `.env` files or logs. CI runs `detect-private-key` and ruff
+  security rules.
+
+## License
+
+Internal use only. Not for redistribution.

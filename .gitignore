@@ -1,0 +1,40 @@
+# Local agent scratch space (plans, drafts) - never committed.
+.agents/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Django runtime artifacts
+*.log
+db.sqlite3
+/staticfiles/
+/backend/var/
+/backend/staticfiles/
+
+# Node tooling (frontend lives in its own repository, ignore leftovers anyway)
+node_modules/
+dist/
+build/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
