@@ -1,0 +1,376 @@
+/* Styles owned by the probes pages. */
+
+/* ---------- List ---------- */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--brand-soft);
+  font-size: 13px;
+  animation: fade-in var(--dur) var(--ease);
+}
+
+.probes-table {
+  table-layout: fixed;
+}
+
+.probe-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.probe-link {
+  display: block;
+  color: var(--text-primary);
+}
+
+.probe-link:hover {
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.probe-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.probe-skipped {
+  color: #b45309;
+}
+
+/* ---------- Form ---------- */
+.probe-form-content {
+  max-width: calc(880px + 64px);
+}
+
+.tag-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.tag-option i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.tag-option:hover {
+  background: var(--bg-hover);
+}
+
+.tag-option.is-on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.form-advanced > summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.form-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+.form-advanced > summary > svg {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  transition: transform var(--dur) var(--ease);
+}
+
+.form-advanced[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.assert-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) 110px 34px;
+  gap: 8px;
+  align-items: center;
+}
+
+.assert-head {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* ---------- Detail ---------- */
+.probe-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.probe-subline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.probe-tab-panel {
+  margin-top: 16px;
+}
+
+.probe-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.probe-summary-section {
+  padding: 16px 20px;
+  min-width: 0;
+}
+
+.probe-summary-section + .probe-summary-section {
+  border-left: 1px solid var(--border);
+}
+
+.probe-summary-section .section-label {
+  margin-bottom: 10px;
+}
+
+/* Runtime facts in two dt/dd column pairs. */
+.dl.probe-runtime-grid {
+  grid-template-columns: 76px minmax(0, 1fr) 76px minmax(0, 1fr);
+}
+
+.dl-compact {
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 8px 10px;
+  font-size: 12.5px;
+}
+
+.dl-inline {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
+.heartbeat-table {
+  table-layout: fixed;
+}
+
+.heartbeat-table td:first-child {
+  position: relative;
+}
+
+.hb-important td {
+  background: #fcfcfe;
+}
+
+.hb-flag {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+  vertical-align: middle;
+}
+
+/* ---------- Latency chart ---------- */
+.chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chart-legend-item i {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.chart-legend-item b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.chart-frame {
+  position: relative;
+  width: 100%;
+}
+
+.chart-grid {
+  stroke: #eef0f3;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-axis {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-crosshair {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-tooltip {
+  position: absolute;
+  width: 200px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.chart-tooltip-title {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.chart-tooltip-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.7;
+}
+
+.chart-tooltip-row i {
+  width: 10px;
+  height: 2px;
+}
+
+.chart-tooltip-row span {
+  white-space: nowrap;
+}
+
+.chart-tooltip-row b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* ---------- Availability ---------- */
+.availability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.availability-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+}
+
+.availability-block + .availability-block {
+  border-left: 1px solid var(--border);
+}
+
+.availability-value {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Script ---------- */
+.script-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.version-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 560px;
+  overflow-y: auto;
+}
+
+.version-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.version-item:hover {
+  background: var(--bg-hover);
+}
+
+.version-item.is-active {
+  border-color: var(--border);
+  background: var(--brand-soft);
+}
+
+.script-editor {
+  min-height: 260px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  tab-size: 4;
+}
+
+.probe-external-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--bg-subtle);
+}
+
+.probe-external-toggle .field-hint {
+  padding-left: 23px;
+}

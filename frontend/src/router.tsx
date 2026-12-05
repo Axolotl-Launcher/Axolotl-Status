@@ -1,10 +1,17 @@
-import { createBrowserRouter, Link, Navigate, Outlet, useLocation } from 'react-router'
+import type { ComponentType } from 'react'
+import { createBrowserRouter, Link, Navigate, Outlet, useLocation, type RouteObject } from 'react-router'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { AppShell } from './components/AppShell'
 import { LoadingBlock } from './components/States'
 import { ToastProvider } from './components/Toast'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+
+/** Route-level code splitting: anonymous status page visitors never download the internal app. */
+function page(load: () => Promise<Record<string, unknown>>, name: string): Pick<RouteObject, 'lazy'> {
+  return { lazy: async () => ({ Component: (await load())[name] as ComponentType }) }
+}
+
 
 function Root() {
   return (
@@ -75,6 +82,10 @@ export const router = createBrowserRouter([
         path: '/app',
         element: <RequireAuth />,
         children: [
+          { path: 'probes', ...page(() => import('./pages/probes/ProbesPage'), 'ProbesPage') },
+          { path: 'probes/new', ...page(() => import('./pages/probes/ProbeFormPage'), 'ProbeFormPage') },
+          { path: 'probes/:id', ...page(() => import('./pages/probes/ProbeDetailPage'), 'ProbeDetailPage') },
+          { path: 'probes/:id/edit', ...page(() => import('./pages/probes/ProbeFormPage'), 'ProbeFormPage') },
           { path: '*', element: <NotFoundPage /> },
         ],
       },
