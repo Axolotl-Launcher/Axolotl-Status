@@ -2,13 +2,13 @@ services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_DB: axolotl
-      POSTGRES_USER: axolotl
+      POSTGRES_DB: axolotl-status
+      POSTGRES_USER: axolotl-status
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-axolotl}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U axolotl -d axolotl"]
+      test: ["CMD-SHELL", "pg_isready -U axolotl-status -d axolotl-status"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -19,7 +19,7 @@ services:
     env_file: .env
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.prod
-      DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
+      DATABASE_URL: postgres://axolotl-status:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl-status
     volumes:
       - axolotl_data:/var/lib/axolotl
     depends_on:
@@ -33,7 +33,7 @@ services:
     env_file: .env
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.prod
-      DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
+      DATABASE_URL: postgres://axolotl-status:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl-status
     volumes:
       - axolotl_data:/var/lib/axolotl
     cap_add:
@@ -49,7 +49,7 @@ services:
     env_file: .env
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.prod
-      DATABASE_URL: postgres://axolotl:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl
+      DATABASE_URL: postgres://axolotl-status:${POSTGRES_PASSWORD:-axolotl}@postgres:5432/axolotl-status
     volumes:
       - axolotl_data:/var/lib/axolotl
     depends_on:

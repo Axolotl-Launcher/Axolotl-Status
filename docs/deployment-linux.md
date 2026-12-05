@@ -98,8 +98,8 @@ DB_PASS=$(openssl rand -hex 24)
 echo "DB_PASS=$DB_PASS"   # 记录到密码管理器
 
 sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
-CREATE ROLE axolotl LOGIN PASSWORD '$DB_PASS';
-CREATE DATABASE axolotl OWNER axolotl ENCODING 'UTF8' TEMPLATE template0;
+CREATE ROLE "axolotl-status" LOGIN PASSWORD '$DB_PASS';
+CREATE DATABASE "axolotl-status" OWNER "axolotl-status" ENCODING 'UTF8' TEMPLATE template0;
 SQL
 ```
 
@@ -113,13 +113,13 @@ sudo grep -E '^(host|local)' "$(sudo -u postgres psql -tAc 'show hba_file;')" | 
 `pg_hba.conf` 中应有类似：
 
 ```
-host    axolotl    axolotl    127.0.0.1/32    scram-sha-256
+host    "axolotl-status"    "axolotl-status"    127.0.0.1/32    scram-sha-256
 ```
 
 修改后 `sudo systemctl reload postgresql`（服务名以实际为准），并验证：
 
 ```bash
-PGPASSWORD="$DB_PASS" psql -h 127.0.0.1 -U axolotl -d axolotl -c 'select 1;'
+PGPASSWORD="$DB_PASS" psql -h 127.0.0.1 -U axolotl-status -d axolotl-status -c 'select 1;'
 ```
 
 可选调优（小内存机器不必照搬）：
@@ -144,7 +144,7 @@ DJANGO_SECRET_KEY=$DJANGO_KEY
 DJANGO_ALLOWED_HOSTS=status.axlmc.org
 CSRF_TRUSTED_ORIGINS=https://status.axlmc.org
 
-DATABASE_URL=postgres://axolotl:$DB_PASS@127.0.0.1:5432/axolotl
+DATABASE_URL=postgres://axolotl-status:$DB_PASS@127.0.0.1:5432/axolotl-status
 
 AXOLOTL_SECRET_KEY=$FERNET_KEY
 AXOLOTL_DATA_DIR=/var/lib/axolotl-status
@@ -419,7 +419,7 @@ sudo install -d -m 700 -o axolotl-status -g axolotl-status /var/backups/axolotl-
 
 # 每天 03:30 全量备份（root cron）
 sudo tee /etc/cron.d/axolotl-backup >/dev/null <<'EOF'
-30 3 * * * postgres pg_dump -Fc axolotl > /var/backups/axolotl-status/axolotl-$(date +\%F).dump
+30 3 * * * postgres pg_dump -Fc axolotl-status > /var/backups/axolotl-status/axolotl-status-$(date +\%F).dump
 EOF
 ```
 
