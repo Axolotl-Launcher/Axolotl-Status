@@ -991,6 +991,14 @@ dialog.dialog::backdrop {
   animation: fade-in 140ms var(--ease);
 }
 
+/* Portalled, viewport-positioned menu (see ActionMenu); never affects page layout. */
+.menu-floating {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 45;
+}
+
 .menu-item {
   display: flex;
   align-items: center;
