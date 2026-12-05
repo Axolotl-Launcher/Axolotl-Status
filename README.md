@@ -82,6 +82,13 @@ docker compose exec web python manage.py createsuperuser
 All settings are environment variables. See `backend/.env.example` for the full
 list. Production settings refuse to start when required secrets are missing.
 
+## Frontend handoff
+
+The SPA and the public status page are implemented by a separate team. Start
+with [docs/frontend-handoff.md](docs/frontend-handoff.md); the machine-readable
+contract is [docs/api/openapi.yaml](docs/api/openapi.yaml). The visual direction
+is to mirror incident.io's product UI.
+
 ## Security notes
 
 - Session authentication with CSRF protection is the primary mechanism; API
