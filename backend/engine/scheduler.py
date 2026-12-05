@@ -13,11 +13,15 @@ from django.conf import settings
 from django.db.models import F
 
 from apps.probes.crypto import decrypt
-from apps.probes.enums import ProbeType, Status
+from apps.probes.enums import MaintenanceStrategy, ProbeType, Status
 from apps.probes.models import Probe, ProbeSecret
 from engine.clock import Clock
 from engine.executors import ExecContext, ExecutionResult, get_executor
-from engine.maintenance import is_in_maintenance
+from engine.maintenance import (
+    end_maintenance_early,
+    is_in_maintenance,
+    register_maintenance_result,
+)
 from engine.persist import record_beat
 from engine.state_machine import BeatOutcome
 
@@ -200,50 +204,18 @@ class Scheduler:
 
     async def _run_once(self, probe: Probe, started_at: datetime) -> int:
         maintenances = await sync_to_async(_active_maintenances)(probe.id)
-        if any(is_in_maintenance(item, started_at) for item in maintenances):
-            await self._persist(
-                probe.id,
-                BeatOutcome(checked_at=started_at, ok=True, maintenance=True),
-                msg="Monitor under maintenance.",
-            )
-            return probe.interval
+        active = next(
+            (item for item in maintenances if is_in_maintenance(item, started_at)),
+            None,
+        )
+        if active is not None:
+            return await self._handle_maintenance(probe, active, started_at)
 
-        executor = get_executor(probe.type)
-        if executor is None:
-            await self._persist(
-                probe.id,
-                BeatOutcome(checked_at=started_at, ok=False, error_class="config"),
-                msg=f"No executor implemented for probe type {probe.type}.",
-            )
-            return probe.interval
-
-        try:
-            secrets = await sync_to_async(_load_secrets)(probe.id)
-        except ValueError as exc:
-            await self._persist(
-                probe.id,
-                BeatOutcome(checked_at=started_at, ok=False, error_class="config"),
-                msg=f"Unable to decrypt probe secrets: {exc}",
-            )
-            return probe.interval
-
-        if not await self._acquire(probe):
+        result = await self._execute(probe, started_at)
+        if result is None:
             await sync_to_async(_record_skip)(probe.id, "queue_timeout", self.clock.now())
             return probe.retry_interval if probe.status == Status.PENDING else probe.interval
 
-        try:
-            result = await executor.execute(
-                ExecContext(
-                    probe=probe,
-                    checked_at=started_at,
-                    timeout_seconds=probe.effective_timeout,
-                    secrets=secrets,
-                )
-            )
-        finally:
-            self._release(probe)
-
-        result = apply_upside_down(probe, result)
         heartbeat = await self._persist(
             probe.id,
             BeatOutcome(
@@ -258,6 +230,86 @@ class Scheduler:
             payload=result.payload,
         )
         return probe.retry_interval if heartbeat.status == Status.PENDING else probe.interval
+
+    async def _handle_maintenance(self, probe: Probe, maintenance, started_at: datetime) -> int:
+        threshold = int(maintenance.auto_end_after_successes or 0)
+        auto_end = threshold > 0 and maintenance.strategy in {
+            MaintenanceStrategy.MANUAL,
+            MaintenanceStrategy.SINGLE,
+        }
+        if not auto_end:
+            await self._persist(
+                probe.id,
+                BeatOutcome(checked_at=started_at, ok=True, maintenance=True),
+                msg="Monitor under maintenance.",
+            )
+            return probe.interval
+
+        result = await self._execute(probe, started_at)
+        if result is None:
+            await sync_to_async(_record_skip)(probe.id, "queue_timeout", self.clock.now())
+            return probe.interval
+
+        count = await sync_to_async(register_maintenance_result)(
+            maintenance, probe, result.ok, started_at
+        )
+        ended = False
+        if result.ok and count >= threshold:
+            await sync_to_async(end_maintenance_early)(maintenance, started_at)
+            ended = True
+
+        note = (
+            f"Maintenance health check {'passed' if result.ok else 'failed'} ({count}/{threshold})."
+        )
+        if ended:
+            note += " Maintenance ended early."
+        await self._persist(
+            probe.id,
+            BeatOutcome(checked_at=started_at, ok=True, maintenance=True),
+            msg=note,
+            latency_ms=result.latency_ms,
+            payload={
+                "source": "maintenance_auto_end",
+                "check_ok": result.ok,
+                "successes": count,
+            },
+        )
+        return probe.interval
+
+    async def _execute(self, probe: Probe, started_at: datetime):
+        executor = get_executor(probe.type)
+        if executor is None:
+            return ExecutionResult(
+                ok=False,
+                error_class="config",
+                msg=f"No executor implemented for probe type {probe.type}.",
+            )
+
+        try:
+            secrets = await sync_to_async(_load_secrets)(probe.id)
+        except ValueError as exc:
+            return ExecutionResult(
+                ok=False,
+                error_class="config",
+                msg=f"Unable to decrypt probe secrets: {exc}",
+            )
+
+        if not await self._acquire(probe):
+            return None
+
+        try:
+            result = await executor.execute(
+                ExecContext(
+                    probe=probe,
+                    checked_at=started_at,
+                    timeout_seconds=probe.effective_timeout,
+                    secrets=secrets,
+                )
+            )
+        finally:
+            self._release(probe)
+
+        return apply_upside_down(probe, result)
 
     async def _persist(self, probe_id: int, outcome: BeatOutcome, **fields):
         return await sync_to_async(record_beat, thread_sensitive=True)(probe_id, outcome, **fields)

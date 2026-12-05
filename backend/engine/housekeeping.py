@@ -11,6 +11,7 @@ from apps.heartbeats.partitions import ensure_partitions
 from apps.probes.models import WorkerHeartbeat
 from engine.clock import Clock
 from engine.notifications import dispatch_outbox
+from engine.rdap import refresh_all_domains
 from engine.retention import run_cleanup
 from engine.rollup import run_rollups
 from engine.statuspage import generate_snapshots
@@ -86,6 +87,15 @@ async def _snapshot_loop(clock: Clock) -> None:
         await asyncio.sleep(settings.AXOLOTL["SNAPSHOT_INTERVAL_SECONDS"])
 
 
+async def _rdap_loop() -> None:
+    while True:
+        try:
+            await sync_to_async(refresh_all_domains)()
+        except Exception:
+            logger.exception("RDAP domain refresh failed")
+        await asyncio.sleep(24 * 3600)
+
+
 async def _notification_loop(clock: Clock) -> None:
     while True:
         try:
@@ -105,6 +115,7 @@ async def run_housekeeping() -> None:
         asyncio.create_task(_cleanup_loop(clock), name="cleanup"),
         asyncio.create_task(_snapshot_loop(clock), name="snapshots"),
         asyncio.create_task(_notification_loop(clock), name="notifications"),
+        asyncio.create_task(_rdap_loop(), name="rdap"),
     ]
     try:
         await asyncio.gather(*tasks)

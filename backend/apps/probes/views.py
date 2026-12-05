@@ -37,6 +37,7 @@ from engine.availability import (
 from engine.maintenance import is_in_maintenance
 from engine.manual import set_manual_status
 from engine.persist import record_beat
+from engine.rdap import domain_expiry_days, domain_from_probe
 from engine.state_machine import BeatOutcome
 
 from .crypto import encrypt
@@ -44,6 +45,7 @@ from .enums import BlindSpotReason, EpisodeState, ProbeType, Status
 from .models import (
     Artifact,
     BlindSpot,
+    DomainExpiry,
     Episode,
     Maintenance,
     Probe,
@@ -602,22 +604,31 @@ class ProbeViewSet(viewsets.ModelViewSet):
             .order_by("-checked_at")
             .first()
         )
-        if heartbeat is None:
-            return Response({"certificates": []})
-        payload = heartbeat.payload or {}
-        return Response(
-            {
-                "certificates": [
-                    {
-                        "subject": payload.get("subject"),
-                        "issuer": payload.get("issuer"),
-                        "not_after": payload.get("not_after"),
-                        "days_left": payload.get("days_left"),
-                        "checked_at": heartbeat.checked_at,
-                    }
-                ]
+        domain = domain_from_probe(probe)
+        domain_payload = None
+        if domain:
+            record = DomainExpiry.objects.filter(domain=domain).first()
+            domain_payload = {
+                "domain": domain,
+                "expires_at": record.expires_at if record else None,
+                "days_left": domain_expiry_days(probe),
+                "checked_at": record.checked_at if record else None,
+                "error": record.error if record else "",
             }
-        )
+
+        certificates = []
+        if heartbeat is not None:
+            payload = heartbeat.payload or {}
+            certificates.append(
+                {
+                    "subject": payload.get("subject"),
+                    "issuer": payload.get("issuer"),
+                    "not_after": payload.get("not_after"),
+                    "days_left": payload.get("days_left"),
+                    "checked_at": heartbeat.checked_at,
+                }
+            )
+        return Response({"certificates": certificates, "domain": domain_payload})
 
 
 class EpisodeViewSet(viewsets.ReadOnlyModelViewSet):

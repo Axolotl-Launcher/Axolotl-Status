@@ -92,6 +92,8 @@ list. Production settings refuse to start when required secrets are missing.
   when the database or the web process is down. It never reports "operational"
   for unknown data.
 - Probe scripts run in a separate process without database credentials.
+- Python probe CPU/memory limits are enforced on Linux. Windows development
+  runs the same scripts with the hard timeout only, as production is Linux.
 - Never commit `.env` files or logs. CI runs `detect-private-key` and ruff
   security rules.
 

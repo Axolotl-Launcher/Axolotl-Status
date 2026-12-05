@@ -5780,6 +5780,10 @@ components:
           additionalProperties: {}
           nullable: true
           readOnly: true
+        domain_expiry_days:
+          type: integer
+          nullable: true
+          readOnly: true
         tags:
           type: array
           items:
@@ -5815,6 +5819,7 @@ components:
       - availability
       - created_at
       - current_script_version
+      - domain_expiry_days
       - id
       - name
       - open_episode

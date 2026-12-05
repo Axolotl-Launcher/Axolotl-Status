@@ -103,3 +103,20 @@ def _cron_window(maintenance, local: datetime, duration: int) -> bool:
     if previous.tzinfo is None:
         previous = previous.replace(tzinfo=local.tzinfo)
     return previous <= local < previous + timedelta(seconds=duration)
+
+
+def register_maintenance_result(maintenance, probe, ok: bool, now) -> int:
+    """Track consecutive successful health checks during a maintenance window."""
+    from apps.probes.models import MaintenanceProbeState
+
+    state, _created = MaintenanceProbeState.objects.get_or_create(
+        maintenance=maintenance, probe=probe
+    )
+    state.consecutive_successes = state.consecutive_successes + 1 if ok else 0
+    state.save(update_fields=["consecutive_successes", "updated_at"])
+    return state.consecutive_successes
+
+
+def end_maintenance_early(maintenance, now) -> None:
+    maintenance.end_at = now
+    maintenance.save(update_fields=["end_at", "updated_at"])

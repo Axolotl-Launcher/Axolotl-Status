@@ -96,6 +96,7 @@ class ProbeSerializer(serializers.ModelSerializer):
     open_episode = serializers.SerializerMethodField()
     push_token = serializers.SerializerMethodField()
     availability = serializers.SerializerMethodField()
+    domain_expiry_days = serializers.SerializerMethodField()
     parent = serializers.PrimaryKeyRelatedField(
         queryset=Probe.objects.all(), required=False, allow_null=True
     )
@@ -130,6 +131,7 @@ class ProbeSerializer(serializers.ModelSerializer):
             "runtime",
             "open_episode",
             "availability",
+            "domain_expiry_days",
             "tags",
             "tag_ids",
             "parent",
@@ -176,6 +178,11 @@ class ProbeSerializer(serializers.ModelSerializer):
 
     def get_push_token(self, obj) -> str | None:
         return getattr(obj, "_plaintext_push_token", None)
+
+    def get_domain_expiry_days(self, obj) -> int | None:
+        from engine.rdap import domain_expiry_days
+
+        return domain_expiry_days(obj)
 
     def get_availability(self, obj) -> dict | None:
         item = (self.context.get("availability") or {}).get(obj.id)

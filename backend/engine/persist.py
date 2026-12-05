@@ -154,6 +154,9 @@ def _record_beat(
         for effect in transition.effects:
             if isinstance(effect, OpenEpisode):
                 target_episode = _open_episode(probe, effect, outcome, heartbeat)
+                from engine.escalation import maybe_auto_escalate
+
+                maybe_auto_escalate(probe, target_episode)
                 notification_events.append(
                     {
                         "type": "episode.opened",

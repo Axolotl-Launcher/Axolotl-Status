@@ -284,6 +284,8 @@ def run_python_probe(probe, version_number: int, secrets: dict, timeout: int) ->
         "stdout": subprocess.PIPE,
         "stderr": subprocess.PIPE,
     }
+    # Resource limits are POSIX-only; Windows development relies on the
+    # hard timeout and does not apply CPU/memory quotas.
     if os.name == "nt":
         popen_kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
     else:

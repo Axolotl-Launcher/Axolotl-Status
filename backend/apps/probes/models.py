@@ -331,6 +331,46 @@ class BlindSpot(models.Model):
         return f"{self.probe_id}:{self.reason}"
 
 
+class MaintenanceProbeState(models.Model):
+    """Per-probe success counter used by early maintenance termination."""
+
+    maintenance = models.ForeignKey(
+        "probes.Maintenance",
+        on_delete=models.CASCADE,
+        related_name="probe_states",
+    )
+    probe = models.ForeignKey(Probe, on_delete=models.CASCADE, related_name="maintenance_states")
+    consecutive_successes = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "probes_maintenance_probe_state"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["maintenance", "probe"], name="maintenance_probe_state_unique"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"maintenance {self.maintenance_id} probe {self.probe_id}"
+
+
+class DomainExpiry(models.Model):
+    """Cached RDAP domain expiry information."""
+
+    domain = models.CharField(max_length=253, unique=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        db_table = "probes_domain_expiry"
+        ordering = ["domain"]
+
+    def __str__(self) -> str:
+        return self.domain
+
+
 class TestRun(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "pending"
