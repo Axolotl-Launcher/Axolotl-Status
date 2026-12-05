@@ -313,12 +313,15 @@ function ExternalCard({ dependencies, timeZone }: { dependencies: ExternalDepend
       {dependencies.map((dep) => {
         const tone = TONE[dep.status] ?? 'unknown'
         const label = tone === 'down' ? '中断' : componentStatusMeta(dep.status).label
+        const bars = dep.show_uptime ? (dep.daily_bars ?? []) : []
+        const uptime = dep.show_uptime && dep.uptime_90d?.value != null ? dep.uptime_90d.display : null
         return (
           <div key={`${dep.kind ?? 'probe'}-${dep.id}`} className="pub-row">
             <div className="pub-row-head">
               <StatusGlyph status={dep.status} />
               <h3 className="pub-row-name">{dep.name}</h3>
               <span className="pub-row-end">
+                {uptime && <span className="pub-row-uptime">{uptime} 可用</span>}
                 {tone === 'down' && <span className="pub-nof">非我方故障</span>}
                 <span className={`pub-row-status pt-${tone}`}>{label}</span>
               </span>
@@ -335,6 +338,7 @@ function ExternalCard({ dependencies, timeZone }: { dependencies: ExternalDepend
                 {dep.components.length > 0 && <> · 可能影响：{dep.components.join('、')}</>}
               </p>
             )}
+            {bars.length > 0 && <DailyBars bars={bars} timeZone={timeZone} />}
           </div>
         )
       })}

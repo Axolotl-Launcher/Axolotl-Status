@@ -293,6 +293,10 @@ export interface ExternalDependency {
   not_our_fault: true
   since: string | null
   components: string[]
+  /** Uptime of the dependency itself (kind=component with show_uptime). */
+  show_uptime?: boolean
+  uptime_90d?: AvailabilityValue | null
+  daily_bars?: UptimeBar[]
 }
 
 export interface SnapshotIncident {

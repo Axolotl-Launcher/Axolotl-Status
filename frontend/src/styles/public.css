@@ -373,6 +373,12 @@
   margin-left: auto;
 }
 
+/* Inside the right-hand group the uptime sits inline, also on narrow screens. */
+.pub-row-end .pub-row-uptime {
+  flex-basis: auto;
+  margin-left: 0;
+}
+
 .pub-row-uptime {
   margin-left: auto;
   color: var(--pub-faint);
@@ -746,14 +752,7 @@
     flex-wrap: wrap;
   }
 
-  .pub-row-end {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.pub-row-uptime {
+  .pub-row-uptime {
     flex-basis: 100%;
     margin-left: 24px;
     font-size: 13px;

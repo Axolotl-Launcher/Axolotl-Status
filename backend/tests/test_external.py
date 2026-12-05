@@ -175,6 +175,37 @@ def test_external_probe_shared_with_a_mixed_component_is_listed_once():
     )
 
 
+def test_external_only_component_shows_its_own_uptime_when_enabled():
+    page = Page.objects.create(slug="dep-uptime", name="Uptime", visibility=Visibility.PUBLIC)
+    login = Component.objects.create(page=page, name="Minecraft login", show_uptime=True)
+    probe = make_probe("mojang-auth", external=True)
+    login.probes.add(probe)
+    now = timezone.now()
+    Probe.objects.filter(pk=probe.pk).update(created_at=now - timezone.timedelta(days=3))
+    Episode.objects.create(
+        probe=probe,
+        state=EpisodeState.CLOSED,
+        started_at=now - timezone.timedelta(hours=2),
+        state_changed_at=now - timezone.timedelta(hours=2),
+        ended_at=now - timezone.timedelta(hours=1),
+        cause_error_class="timeout",
+    )
+
+    [dependency] = build_page_payload(page, now)["external_dependencies"]
+
+    assert dependency["show_uptime"] is True
+    assert len(dependency["daily_bars"]) == 90
+    values = [bar["availability"]["value"] for bar in dependency["daily_bars"]]
+    assert values[:86] == [None] * 86  # before the probe existed
+    assert values[-1] is not None and values[-1] < 1  # the third-party outage is shown
+    assert dependency["uptime_90d"]["value"] < 1
+
+    login.show_uptime = False
+    login.save(update_fields=["show_uptime"])
+    [dependency] = build_page_payload(page, now)["external_dependencies"]
+    assert (dependency["show_uptime"], dependency["daily_bars"]) == (False, [])
+
+
 def test_manual_status_on_an_external_only_component_is_kept():
     page = Page.objects.create(slug="manual-ext", name="Manual", visibility=Visibility.PUBLIC)
     component = Component.objects.create(

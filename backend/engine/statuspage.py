@@ -102,16 +102,20 @@ def _floor(value: float) -> float:
     return math.floor(value * 1000) / 1000
 
 
-def _internal_probe_ids(component) -> list[int]:
-    return list(
-        component.probes.filter(archived_at__isnull=True, external=False).values_list(
-            "id", flat=True
-        )
-    )
+def _uptime_probe_ids(component) -> list[int]:
+    """Probes an uptime figure is measured from.
+
+    Our own probes only, so third-party outages never lower our uptime. A
+    component made only of external probes is itself a dependency and is
+    measured from those probes.
+    """
+    rows = list(component.probes.filter(archived_at__isnull=True).values_list("id", "external"))
+    internal = [probe_id for probe_id, external in rows if not external]
+    return internal or [probe_id for probe_id, _external in rows]
 
 
 def component_availability(component, start, end) -> dict:
-    probe_ids = _internal_probe_ids(component)
+    probe_ids = _uptime_probe_ids(component)
     if not probe_ids:
         return {"value": None, "display": "—"}
     entries = availability_for_probes(probe_ids, start, end)
@@ -128,7 +132,7 @@ def daily_bars(component, days: int = 90, now=None) -> list[dict]:
     start_day = end_day - timedelta(days=days - 1)
     start = datetime.combine(start_day, dt_time.min, tzinfo=UTC)
 
-    probe_ids = _internal_probe_ids(component)
+    probe_ids = _uptime_probe_ids(component)
     # Days before a probe existed have no data rather than counting as uptime.
     created = dict(Probe.objects.filter(id__in=probe_ids).values_list("id", "created_at"))
     episodes = (
@@ -313,7 +317,7 @@ def _external_probe_states(probes) -> dict[int, tuple[str, datetime | None]]:
     return states
 
 
-def _external_dependencies(components, active, external_only, derived, states) -> list[dict]:
+def _external_dependencies(components, active, external_only, derived, states, now) -> list[dict]:
     """Third-party dependencies shown separately from our own components.
 
     A component made only of external probes *is* a dependency: it is listed
@@ -329,7 +333,7 @@ def _external_dependencies(components, active, external_only, derived, states) -
             if probe.external:
                 mixed_by_probe.setdefault(probe.id, []).append(component.name)
 
-    def entry(kind, item_id, name, status, since, probe_ids):
+    def entry(kind, item_id, name, status, since, probe_ids, uptime=None):
         affects = sorted({name for pid in probe_ids for name in mixed_by_probe.get(pid, [])})
         return {
             "kind": kind,
@@ -339,6 +343,9 @@ def _external_dependencies(components, active, external_only, derived, states) -
             "not_our_fault": True,
             "since": since.isoformat() if since else None,
             "components": affects,
+            "show_uptime": uptime is not None,
+            "uptime_90d": uptime["uptime_90d"] if uptime else None,
+            "daily_bars": uptime["daily_bars"] if uptime else [],
         }
 
     payload = []
@@ -352,7 +359,15 @@ def _external_dependencies(components, active, external_only, derived, states) -
             status = worst_status([states[pid][0] for pid in probe_ids])
         starts = [states[pid][1] for pid in probe_ids if states[pid][1] is not None]
         since = min(starts) if status == ComponentStatus.MAJOR_OUTAGE and starts else None
-        payload.append(entry("component", component.id, component.name, status, since, probe_ids))
+        uptime = None
+        if component.show_uptime:
+            uptime = {
+                "uptime_90d": component_availability(component, now - timedelta(days=90), now),
+                "daily_bars": daily_bars(component, 90, now),
+            }
+        payload.append(
+            entry("component", component.id, component.name, status, since, probe_ids, uptime)
+        )
         claimed.update(probe_ids)
 
     standalone = {
@@ -441,7 +456,7 @@ def build_page_payload(page: Page, now=None, revision: int = 0) -> dict:
         else ComponentStatus.UNKNOWN
     )
 
-    external = _external_dependencies(components, active, external_only, derived, states)
+    external = _external_dependencies(components, active, external_only, derived, states, now)
 
     return {
         "page": {

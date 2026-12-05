@@ -291,7 +291,7 @@ Episode 字段要点：`started_at`（首次失败）、`state_changed_at`（转
 - 未确认异常默认不展示，但组件带 `pending_anomaly=true`，可用于中性文案
 - `incidents` 只含已发布且未解决或 14 天内解决的
 - `maintenances` 为相关探测的近期维护
-- `external_dependencies[]`：`{kind, id, name, status, not_our_fault, since, components}`。`kind=component` 是只由第三方探测组成的组件（它不再出现在 `components[]` 里，避免重复）；`kind=probe` 是混合组件里的单个第三方探测。`components` 只列出它可能影响的**其他**组件。第三方探测 DOWN 时直接为 `major_outage`，不受 `show_unconfirmed` 遮罩；组件上的 `external_issue=true` 表示其关联的第三方依赖故障
+- `external_dependencies[]`：`{kind, id, name, status, not_our_fault, since, components}`。`kind=component` 是只由第三方探测组成的组件（它不再出现在 `components[]` 里，避免重复）；`kind=probe` 是混合组件里的单个第三方探测。`components` 只列出它可能影响的**其他**组件。`kind=component` 且组件开启了可用率时，条目带 `show_uptime/uptime_90d/daily_bars`，按它自己的第三方探测计算（我方组件的可用率始终只统计我方探测）。第三方探测 DOWN 时直接为 `major_outage`，不受 `show_unconfirmed` 遮罩；组件上的 `external_issue=true` 表示其关联的第三方依赖故障
 - 可用率只统计探测创建之后的时间；创建之前的日子 `value: null`
 
 ### 7.10 管理区（admin）
