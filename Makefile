@@ -1,28 +1,30 @@
 .PHONY: setup lint format test check migrate run worker housekeeping
 
+PYTHON ?= python3.13
+
 setup:
-	cd backend && uv sync
+	cd backend && $(PYTHON) -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 lint:
-	cd backend && uv run ruff check .
+	cd backend && .venv/bin/ruff check .
 
 format:
-	cd backend && uv run ruff format . && uv run ruff check --fix .
+	cd backend && .venv/bin/ruff format . && .venv/bin/ruff check --fix .
 
 test:
-	cd backend && uv run pytest
+	cd backend && .venv/bin/python -m pytest
 
 check:
-	cd backend && uv run python manage.py check
+	cd backend && .venv/bin/python manage.py check
 
 migrate:
-	cd backend && uv run python manage.py migrate
+	cd backend && .venv/bin/python manage.py migrate
 
 run:
-	cd backend && uv run python manage.py runserver
+	cd backend && .venv/bin/python manage.py runserver
 
 worker:
-	cd backend && uv run python manage.py probe_worker
+	cd backend && .venv/bin/python manage.py probe_worker
 
 housekeeping:
-	cd backend && uv run python manage.py housekeeping
+	cd backend && .venv/bin/python manage.py housekeeping

@@ -8,9 +8,8 @@ renders the public status pages.
 
 ## Requirements
 
-- Python 3.12
+- Python 3.13 (3.12 is also supported)
 - PostgreSQL 15+
-- [uv](https://docs.astral.sh/uv/) for dependency management
 
 ## Layout
 
@@ -34,27 +33,33 @@ renders the public status pages.
 
 ```bash
 cd backend
-uv sync
-cp .env.example .env          # then edit DATABASE_URL and secrets
-uv run python manage.py migrate
-uv run python manage.py createsuperuser
-uv run python manage.py runserver
-uv run python manage.py probe_worker   # separate process: active probing + push watchdog
-uv run python manage.py housekeeping   # separate process: rollups, partitions, retention
+python3.13 -m venv .venv
+. .venv/bin/activate            # Windows: .venv\Scriptsctivate
+pip install -r requirements-dev.txt
+cp .env.example .env             # then edit DATABASE_URL and secrets
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+python manage.py probe_worker    # separate process: active probing + push watchdog
+python manage.py housekeeping    # separate process: rollups, partitions, retention
 ```
+
+`requirements.txt` contains the pinned runtime dependencies for production;
+`requirements-dev.txt` adds test and lint tooling. `uv` remains optional for
+local development (`uv.lock`), but it is not needed to install or run the app.
 
 The API contract is generated from the code and checked in at
 `docs/api/openapi.yaml`:
 
 ```bash
 cd backend
-uv run python manage.py spectacular --file ../docs/api/openapi.yaml --validate
+python manage.py spectacular --file ../docs/api/openapi.yaml --validate
 ```
 
 ## Common commands
 
 ```bash
-make setup        # uv sync
+make setup        # create .venv and install requirements-dev.txt
 make lint         # ruff check
 make format       # ruff format + fix
 make test         # pytest

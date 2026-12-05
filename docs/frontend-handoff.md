@@ -24,13 +24,15 @@
 
 ```bash
 cd backend
-uv sync
-cp .env.example .env            # 本机默认连 127.0.0.1:5432，库/用户 axolotl
-uv run python manage.py migrate
-uv run python manage.py createsuperuser
-uv run python manage.py runserver        # API :8000
-uv run python manage.py probe_worker     # 探测执行 + push 看门狗 + 测试运行
-uv run python manage.py housekeeping     # rollup + 清理 + 快照 + 通知派发 + RDAP
+python3.13 -m venv .venv
+. .venv/bin/activate             # Windows: .venv\Scriptsctivate
+pip install -r requirements-dev.txt
+cp .env.example .env             # 本机默认连 127.0.0.1:5432，库/用户 axolotl
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver        # API :8000
+python manage.py probe_worker     # 探测执行 + push 看门狗 + 测试运行
+python manage.py housekeeping     # rollup + 清理 + 快照 + 通知派发 + RDAP
 ```
 
 前端开发建议用 Vite 代理把 `/api` 与 `/api/public` 都转到 `http://127.0.0.1:8000`，做成同源，Cookie 与 CSRF 零配置。若要独立域名，后端已支持 `CORS_ALLOWED_ORIGINS` + `CORS_ALLOW_CREDENTIALS`，前端请求需 `credentials: "include"`。
@@ -50,7 +52,7 @@ E:/PSQL-Temp/pgsql/bin/pg_ctl.exe -D "E:/PSQL-Temp/data" -l "E:/PSQL-Temp/postgr
 |---|---|
 | 契约文件 | `docs/api/openapi.yaml`（OpenAPI 3.1） |
 | 在线 Schema | `/api/schema/`（需登录）、`/api/docs/`（Swagger UI，需登录） |
-| 重新生成 | `cd backend && uv run python manage.py spectacular --file ../docs/api/openapi.yaml --validate` |
+| 重新生成 | `cd backend && .venv/bin/python manage.py spectacular --file ../docs/api/openapi.yaml --validate` |
 | Mock | 用 schema 生成 TS 类型；`prism mock` 或 `msw` 均可 |
 | 变更规则 | 只增字段视为兼容；删字段 / 改语义 / 改必填必须评审，走 `/api/v2` 或 ≥ 2 周双写 |
 

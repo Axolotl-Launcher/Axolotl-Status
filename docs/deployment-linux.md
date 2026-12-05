@@ -67,26 +67,32 @@ sudo git clone <REPO_URL> /www/server/Axolotl-Status
 sudo chown -R axolotl-status:axolotl-status /www/server/Axolotl-Status
 ```
 
-后续 `git pull`、`uv sync` 都以 `axolotl-status` 身份执行：
+后续 `git pull`、`pip install`、`manage.py` 都以 `axolotl-status` 身份执行：
 
 ```bash
 sudo -u axolotl-status git -C /www/server/Axolotl-Status pull --ff-only
 ```
 
-## 3. 安装 uv 与 Python 3.12
+## 3. 安装 Python 3.13 与 venv（不使用 uv）
+
+服务器已自带 Python 3.13.5，直接用它创建 venv：
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sudo env UV_INSTALL_DIR=/usr/local/bin sh
+python3.13 --version    # 实际路径可能是 /usr/bin/python3.13
 
-sudo -u axolotl-status bash -c '
-  cd /www/server/Axolotl-Status/backend
-  /usr/local/bin/uv python install 3.12
-  /usr/local/bin/uv sync --frozen --no-dev --python 3.12
-'
+cd /www/server/Axolotl-Status/backend
+sudo -u axolotl-status python3.13 -m venv .venv
+sudo -u axolotl-status .venv/bin/python -m pip install --upgrade pip
+sudo -u axolotl-status .venv/bin/pip install -r requirements.txt
 ```
 
-- 项目要求 Python `>=3.12,<3.13`，uv 会下载受管 Python，不依赖系统 Python。
-- venv 位于 `backend/.venv`，systemd 直接使用其中的 `gunicorn` / `python`。
+要点：
+
+- `requirements.txt` 是锁定的生产依赖；开发环境使用 `requirements-dev.txt`（多出 pytest / ruff）。
+- 若提示 `ensurepip is not available`，先安装 `python3.13-venv`（Debian/Ubuntu）再重试。
+- 若 `python3.13` 不在 PATH，使用实际路径（如 `/usr/bin/python3.13`）。
+- 项目支持 Python 3.12–3.13；生产以 3.13 为准。
+- 不使用 uv；systemd 直接调用 `backend/.venv/bin/python` 与 `backend/.venv/bin/gunicorn`。
 
 ## 4. PostgreSQL 18
 
@@ -399,7 +405,7 @@ curl -s https://status.axlmc.org/api/public/v1/pages/<slug> | head -c 500
 sudo -u axolotl-status git -C /www/server/Axolotl-Status pull --ff-only
 sudo -u axolotl-status bash -c '
   cd /www/server/Axolotl-Status/backend
-  /usr/local/bin/uv sync --frozen --no-dev --python 3.12
+  .venv/bin/pip install -r requirements.txt
   set -a; . /etc/axolotl-status.env; set +a
   .venv/bin/python manage.py migrate
   .venv/bin/python manage.py collectstatic --noinput

@@ -11,38 +11,41 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: axolotl
-          POSTGRES_USER: axolotl
+          POSTGRES_DB: axolotl-status
+          POSTGRES_USER: axolotl-status
           POSTGRES_PASSWORD: axolotl
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U axolotl -d axolotl"
+          --health-cmd "pg_isready -U axolotl-status -d axolotl-status"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgres://axolotl:axolotl@127.0.0.1:5432/axolotl
+      DATABASE_URL: postgres://axolotl-status:axolotl@127.0.0.1:5432/axolotl-status
       DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - name: Install dependencies
         working-directory: backend
-        run: uv sync --frozen
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements-dev.txt
       - name: Lint
         working-directory: backend
         run: |
-          uv run ruff check .
-          uv run ruff format --check .
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check .
       - name: System check
         working-directory: backend
-        run: uv run python manage.py check
+        run: .venv/bin/python manage.py check
       - name: Migrations
         working-directory: backend
-        run: uv run python manage.py migrate
+        run: .venv/bin/python manage.py migrate
       - name: Tests
         working-directory: backend
-        run: uv run pytest -q
+        run: .venv/bin/python -m pytest -q
