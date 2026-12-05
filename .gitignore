@@ -24,6 +24,7 @@ htmlcov/
 db.sqlite3
 /staticfiles/
 /backend/var/
+/data/
 /backend/staticfiles/
 
 # Node tooling
