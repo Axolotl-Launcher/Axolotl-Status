@@ -8,6 +8,7 @@ import { ChannelsSection } from './ChannelsSection'
 import { EscalationSection } from './EscalationSection'
 import { OutboxSection } from './OutboxSection'
 import { RetentionSection } from './RetentionSection'
+import { SmtpSection } from './SmtpSection'
 import { Forbidden } from './shared'
 import { TokensSection } from './TokensSection'
 import { UsersSection } from './UsersSection'
@@ -21,6 +22,7 @@ const PERSONAL = [
 const ADMIN = [
   { to: '/app/settings/users', label: '用户' },
   { to: '/app/settings/channels', label: '通知渠道' },
+  { to: '/app/settings/smtp', label: '邮件发信 (SMTP)' },
   { to: '/app/settings/escalation', label: '自动升级规则' },
   { to: '/app/settings/retention', label: '数据保留与清理' },
   { to: '/app/settings/worker', label: 'Worker 节点' },
@@ -63,6 +65,7 @@ export function SettingsPage() {
               <Route path="tokens" element={<TokensSection />} />
               <Route path="users" element={admin(<UsersSection />)} />
               <Route path="channels" element={admin(<ChannelsSection />)} />
+              <Route path="smtp" element={admin(<SmtpSection />)} />
               <Route path="escalation" element={admin(<EscalationSection />)} />
               <Route path="retention" element={admin(<RetentionSection />)} />
               <Route path="worker" element={admin(<WorkerSection />)} />

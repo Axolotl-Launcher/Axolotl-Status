@@ -34,6 +34,7 @@ import type {
   RetentionConfig,
   ScriptDiff,
   ScriptVersion,
+  SmtpConfig,
   StatusBar,
   StatusComponent,
   StatusPage,
@@ -129,6 +130,7 @@ export const fetchers = {
   tokens: (o: Opts) => fetchAll<APIToken>('/api/v1/auth/tokens', {}, o),
 
   settings: (o: Opts) => api<RetentionConfig>('/api/v1/admin/settings', o),
+  smtp: (o: Opts) => api<SmtpConfig>('/api/v1/admin/smtp', o),
   cleanupLogs: (o: Opts) => api<CleanupLog[]>('/api/v1/admin/cleanup/logs', o),
   worker: (o: Opts) => api<{ generated_at: string; workers: WorkerRow[] }>('/api/v1/admin/worker', o),
   users: (o: Opts) => fetchAll<AdminUser>('/api/v1/admin/users', {}, o),

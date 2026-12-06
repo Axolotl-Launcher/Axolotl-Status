@@ -42,6 +42,22 @@ export type RetentionConfig = S['RetentionConfig']
 export type Outbox = S['Outbox']
 export type AutoEscalationRule = S['AutoEscalationRule']
 
+export type SmtpSecurity = 'starttls' | 'ssl' | 'none'
+
+export interface SmtpConfig {
+  enabled: boolean
+  host: string
+  port: number
+  username: string
+  has_password: boolean
+  security: SmtpSecurity
+  from_email: string
+  timeout: number
+  updated_at: string
+  default_from_email: string
+  env_host: string
+}
+
 /** Page-number pagination as implemented by `StandardPagination`. */
 export interface Paginated<T> {
   results: T[]

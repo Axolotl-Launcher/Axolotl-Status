@@ -167,13 +167,19 @@ function ChannelDialog({ channel, onClose }: { channel: Channel | 'new' | null; 
           <option value="email">邮件</option>
         </select>
       </Field>
-      <Field label={type === 'email' ? '收件邮箱' : 'Webhook URL'} htmlFor="ch-target" required error={errors.target} hint={type === 'email' ? '单个收件地址。' : '通知以 JSON POST 到该地址；设置密钥后附带 HMAC-SHA256 签名。'}>
+      <Field
+        label={type === 'email' ? '收件邮箱' : 'Webhook URL'}
+        htmlFor="ch-target"
+        required
+        error={errors.target}
+        hint={type === 'email' ? '支持多个邮箱，用英文逗号、分号或空格分隔。' : '通知以 JSON POST 到该地址；设置密钥后附带 HMAC-SHA256 签名。'}
+      >
         <input
           id="ch-target"
           className="input mono"
           required
-          type={type === 'webhook' ? 'url' : 'email'}
-          placeholder={type === 'email' ? 'oncall@example.com' : 'https://hooks.example.com/axolotl'}
+          type={type === 'webhook' ? 'url' : 'text'}
+          placeholder={type === 'email' ? 'oncall@example.com, ops@example.com' : 'https://hooks.example.com/axolotl'}
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           aria-invalid={!!errors.target}
