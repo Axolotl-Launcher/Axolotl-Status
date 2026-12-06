@@ -4,7 +4,7 @@ import { formatDateTime, formatMs } from '../../../lib/format'
 
 /** Two series on one ms axis; colors validated (dataviz validator, light surface). */
 const SERIES = [
-  { key: 'avg', label: '平均', color: '#5b5bd6' },
+  { key: 'avg', label: '平均', color: 'var(--brand)' },
   { key: 'p95', label: 'p95', color: '#f47230' },
 ] as const
 
@@ -136,7 +136,7 @@ export function LatencyChart({ buckets, from, to }: { buckets: LatencyBucket[]; 
                 <line x1={x(active.t)} x2={x(active.t)} y1={PAD.top} y2={PAD.top + plotH} className="chart-crosshair" />
                 {SERIES.map((s) => {
                   const v = active[s.key as SeriesKey]
-                  return v === null ? null : <circle key={s.key} cx={x(active.t)} cy={y(v)} r={4.5} fill={s.color} stroke="#fff" strokeWidth={2} />
+                  return v === null ? null : <circle key={s.key} cx={x(active.t)} cy={y(v)} r={4.5} fill={s.color} stroke="var(--bg-card)" strokeWidth={2} />
                 })}
               </g>
             )}

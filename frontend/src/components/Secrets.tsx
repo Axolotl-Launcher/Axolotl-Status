@@ -12,7 +12,7 @@ export function CopyOnceField({ value, label, hint }: { value: string; label: st
   }
   return (
     <div className="copy-once">
-      <div className="row" style={{ fontSize: 13, fontWeight: 600, color: '#92400e' }}>
+      <div className="row" style={{ fontSize: 13, fontWeight: 600, color: 'var(--warning-banner-text)' }}>
         <KeyRound size={15} aria-hidden />
         {label}
       </div>
@@ -22,7 +22,7 @@ export function CopyOnceField({ value, label, hint }: { value: string; label: st
           {copied ? '已复制' : '复制'}
         </Button>
       </div>
-      <div className="field-hint" style={{ color: '#92400e' }}>
+      <div className="field-hint" style={{ color: 'var(--warning-banner-text)' }}>
         {hint ?? '此值只显示这一次，关闭后无法再次查看，请立即复制并妥善保存。'}
       </div>
     </div>

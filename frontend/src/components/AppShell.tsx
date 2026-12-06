@@ -22,6 +22,7 @@ import { useAuth } from '../auth/AuthContext'
 import { formatDateTime, formatRelative } from '../lib/format'
 import { ROLE_LABEL } from '../lib/status'
 import { BrandLogo } from './BrandLogo'
+import { ThemeToggle } from './ThemeToggle'
 
 const TopbarContext = createContext<HTMLElement | null>(null)
 
@@ -104,10 +105,11 @@ function Sidebar() {
     <aside className="sidebar">
       <div className="workspace">
         <BrandLogo className="workspace-logo" />
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div className="workspace-name">Axolotl Status</div>
           <div className="workspace-sub">监测与事故</div>
         </div>
+        <ThemeToggle className="btn btn-ghost btn-sm btn-icon workspace-theme" />
       </div>
       <nav className="nav" aria-label="主导航">
         {navItems.map((item) => (

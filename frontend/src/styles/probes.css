@@ -45,7 +45,7 @@
 }
 
 .probe-skipped {
-  color: #b45309;
+  color: var(--warning-text);
 }
 
 /* ---------- Form ---------- */
@@ -188,7 +188,7 @@
 }
 
 .hb-important td {
-  background: #fcfcfe;
+  background: var(--bg-highlight);
 }
 
 .hb-flag {
@@ -235,7 +235,7 @@
 }
 
 .chart-grid {
-  stroke: #eef0f3;
+  stroke: var(--chart-grid);
   stroke-width: 1;
   shape-rendering: crispEdges;
 }

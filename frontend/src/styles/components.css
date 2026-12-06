@@ -34,14 +34,14 @@
 }
 
 .btn-primary {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--brand-solid);
+  border-color: var(--brand-solid);
   color: #fff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--brand-hover);
-  border-color: var(--brand-hover);
+  background: var(--brand-solid-hover);
+  border-color: var(--brand-solid-hover);
 }
 
 .btn-danger {
@@ -51,8 +51,8 @@
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: #b91c1c;
-  border-color: #b91c1c;
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
 }
 
 .btn-ghost {
@@ -125,7 +125,7 @@
 .select {
   appearance: none;
   padding-right: 28px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--select-chevron);
   background-repeat: no-repeat;
   background-position: right 9px center;
 }
@@ -238,10 +238,10 @@
 
 .form-error {
   padding: 10px 12px;
-  border: 1px solid #f5c2c2;
+  border: 1px solid var(--danger-border);
   border-radius: var(--radius-btn);
   background: var(--danger-soft);
-  color: #991b1b;
+  color: var(--danger-banner-text);
   font-size: 13px;
 }
 
@@ -314,32 +314,32 @@
 }
 
 .tone-success {
-  color: #15803d;
+  color: var(--success-text);
   background: var(--success-soft);
 }
 
 .tone-warning {
-  color: #b45309;
+  color: var(--warning-text);
   background: var(--warning-soft);
 }
 
 .tone-orange {
-  color: #c2410c;
+  color: var(--orange-text);
   background: var(--orange-soft);
 }
 
 .tone-danger {
-  color: #b91c1c;
+  color: var(--danger-text);
   background: var(--danger-soft);
 }
 
 .tone-info {
-  color: #1d4ed8;
+  color: var(--info-text);
   background: var(--info-soft);
 }
 
 .tone-maint {
-  color: #475569;
+  color: var(--maint-text);
   background: var(--maint-soft);
 }
 
@@ -362,20 +362,20 @@
 
 /* Unconfirmed: amber outline + question mark, distinct from confirmed red. */
 .tone-unconfirmed {
-  color: #b45309;
-  background: #fff;
+  color: var(--warning-text);
+  background: var(--bg-card);
   border: 1.5px solid var(--warning);
 }
 
 .tone-flapping {
-  color: #7c3aed;
-  background: #f3effd;
+  color: var(--flapping-text);
+  background: var(--flapping-soft);
 }
 
 .tone-stale {
-  color: #92400e;
-  background: #fef6e7;
-  border: 1px solid #f6d9a8;
+  color: var(--warning-banner-text);
+  background: var(--warning-banner-bg);
+  border: 1px solid var(--warning-border);
 }
 
 .status-dot {
@@ -451,7 +451,7 @@
   height: 36px;
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
-  background: #fafbfc;
+  background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 500;
@@ -661,21 +661,21 @@
 }
 
 .banner-danger {
-  border-color: #f5c2c2;
+  border-color: var(--danger-border);
   background: var(--danger-soft);
-  color: #991b1b;
+  color: var(--danger-banner-text);
 }
 
 .banner-warning {
-  border-color: #f6d9a8;
-  background: #fef8ec;
-  color: #92400e;
+  border-color: var(--warning-border);
+  background: var(--warning-banner-bg);
+  color: var(--warning-banner-text);
 }
 
 .banner-info {
-  border-color: #c7d7fb;
+  border-color: var(--info-border);
   background: var(--info-soft);
-  color: #1e40af;
+  color: var(--info-banner-text);
 }
 
 .banner-neutral {
@@ -783,7 +783,7 @@ a.stat-card:hover {
 }
 
 .stat-value.is-warning {
-  color: #b45309;
+  color: var(--warning-text);
 }
 
 .stat-sub {
@@ -892,7 +892,7 @@ a.stat-card:hover {
 }
 
 .uptime-bar.bar-none {
-  background: repeating-linear-gradient(-45deg, #e4e7ec 0 3px, #f2f4f7 3px 6px);
+  background: repeating-linear-gradient(-45deg, var(--bar-none-a) 0 3px, var(--bar-none-b) 3px 6px);
 }
 
 .uptime-bar.bar-minor {
@@ -923,7 +923,7 @@ dialog.dialog:not([open]) {
 }
 
 dialog.dialog::backdrop {
-  background: rgba(16, 24, 40, 0.38);
+  background: var(--bg-backdrop);
   animation: fade-in var(--dur) var(--ease);
 }
 
@@ -1083,9 +1083,9 @@ dialog.dialog::backdrop {
   flex-direction: column;
   gap: 8px;
   padding: 14px;
-  border: 1px solid #f6d9a8;
+  border: 1px solid var(--warning-border);
   border-radius: var(--radius-card);
-  background: #fffbf2;
+  background: var(--warning-banner-bg);
 }
 
 .copy-once-row {
@@ -1109,7 +1109,7 @@ dialog.dialog::backdrop {
   padding: 12px 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-btn);
-  background: #fbfbfc;
+  background: var(--bg-code);
   overflow: auto;
   max-height: 520px;
   line-height: 1.6;
@@ -1129,16 +1129,16 @@ dialog.dialog::backdrop {
 }
 
 .code-line.add {
-  background: #e9f7ef;
+  background: var(--diff-add);
 }
 
 .code-line.del {
-  background: #fdeeee;
+  background: var(--diff-del);
 }
 
 .code-line.hunk {
   background: var(--info-soft);
-  color: #1e40af;
+  color: var(--info-banner-text);
 }
 
 /* ---------- Misc ---------- */
@@ -1191,7 +1191,7 @@ dialog.dialog::backdrop {
 
 .skeleton {
   border-radius: 6px;
-  background: linear-gradient(90deg, #eef0f3 0%, #f6f7f9 50%, #eef0f3 100%);
+  background: linear-gradient(90deg, var(--skeleton-a) 0%, var(--skeleton-b) 50%, var(--skeleton-a) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }

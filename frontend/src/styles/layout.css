@@ -33,7 +33,12 @@
 
 .workspace-logo {
   border-radius: 8px;
-  box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.workspace-theme {
+  margin-left: auto;
+  color: var(--text-secondary);
 }
 
 .workspace-name {
@@ -119,8 +124,8 @@
 
 .nav-badge.is-warning {
   background: var(--warning-soft);
-  color: #b45309;
-  box-shadow: inset 0 0 0 1px #f6d9a8;
+  color: var(--warning-text);
+  box-shadow: inset 0 0 0 1px var(--warning-border);
 }
 
 .user-menu {
@@ -193,7 +198,7 @@
   height: var(--topbar-h);
   padding: 0 32px;
   border-bottom: 1px solid var(--border);
-  background: rgba(248, 249, 251, 0.92);
+  background: var(--bg-topbar);
   backdrop-filter: saturate(1.4) blur(8px);
 }
 

@@ -9,6 +9,7 @@ import type { PageSnapshot } from '../../api/types'
 import { formatDateTime } from '../../lib/format'
 import { StatusPageView } from './StatusPageView'
 import { PoweredBy } from '../../components/BrandLogo'
+import { ThemeToggle } from '../../components/ThemeToggle'
 
 const DEFAULT_STATUS_SLUG: string = import.meta.env.VITE_DEFAULT_STATUS_SLUG || 'public'
 
@@ -51,9 +52,16 @@ export function PublicStatusPage() {
     </div>
   ) : null
 
+  const headerAction = (
+    <div className="pub-header-actions">
+      <ThemeToggle className="pub-btn pub-btn-secondary pub-btn-icon" />
+      {snapshot.page.allow_subscriptions !== false && <SubscribeButton slug={slug} />}
+    </div>
+  )
+
   return (
     <PublicFrame>
-      <StatusPageView snapshot={snapshot} notice={refreshFailed} headerAction={snapshot.page.allow_subscriptions !== false ? <SubscribeButton slug={slug} /> : undefined} />
+      <StatusPageView snapshot={snapshot} notice={refreshFailed} headerAction={headerAction} />
     </PublicFrame>
   )
 }

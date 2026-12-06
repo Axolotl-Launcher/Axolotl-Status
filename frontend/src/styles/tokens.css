@@ -1,5 +1,7 @@
 /* Design tokens — values from docs/frontend-handoff.md §8.2. */
 :root {
+  color-scheme: light;
+
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
@@ -10,9 +12,15 @@
 
   --bg-canvas: #f8f9fb;
   --bg-card: #ffffff;
+  --bg-surface: #fafbfc;
   --bg-subtle: #f2f4f7;
   --bg-hover: #f5f6f8;
   --bg-sidebar: #fbfbfc;
+  --bg-code: #fbfbfc;
+  --bg-highlight: #fcfcfe;
+  --bg-topbar: rgba(248, 249, 251, 0.92);
+  --bg-backdrop: rgba(16, 24, 40, 0.38);
+  --bg-login-glow: #eceefe;
 
   --border: #e6e8ec;
   --border-strong: #d0d5dd;
@@ -24,24 +32,58 @@
 
   --brand: #5b5bd6;
   --brand-hover: #4c4cc4;
+  --brand-solid: #5b5bd6;
+  --brand-solid-hover: #4c4cc4;
   --brand-soft: #eeeefc;
   --brand-ring: rgba(91, 91, 214, 0.25);
 
   --success: #16a34a;
+  --success-text: #15803d;
   --success-soft: #e8f6ee;
+
   --warning: #d97706;
+  --warning-text: #b45309;
   --warning-soft: #fdf3e5;
+  --warning-border: #f6d9a8;
+  --warning-banner-bg: #fef8ec;
+  --warning-banner-text: #92400e;
+
   --orange: #ea580c;
+  --orange-text: #c2410c;
   --orange-soft: #fdeee6;
+
   --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-text: #b91c1c;
   --danger-soft: #fdecec;
+  --danger-border: #f5c2c2;
+  --danger-banner-text: #991b1b;
+
   --info: #2563eb;
+  --info-text: #1d4ed8;
   --info-soft: #e9f0fd;
+  --info-border: #c7d7fb;
+  --info-banner-text: #1e40af;
+
+  --flapping-text: #7c3aed;
+  --flapping-soft: #f3effd;
+
   --maint: #64748b;
+  --maint-text: #475569;
   --maint-soft: #eef1f5;
+
   /* Non-text outline for unknown state: 3:1 on white. */
   --unknown: #8b95a7;
   --unknown-soft: #f2f4f7;
+
+  --bar-none-a: #e4e7ec;
+  --bar-none-b: #f2f4f7;
+  --skeleton-a: #eef0f3;
+  --skeleton-b: #f6f7f9;
+  --diff-add: #e9f7ef;
+  --diff-del: #fdeeee;
+  --chart-grid: #eef0f3;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   --radius-card: 10px;
   --radius-btn: 8px;
@@ -57,4 +99,84 @@
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur: 160ms;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-canvas: #0d1117;
+  --bg-card: #161b24;
+  --bg-surface: #1b222e;
+  --bg-subtle: #1e2533;
+  --bg-hover: #212938;
+  --bg-sidebar: #11161f;
+  --bg-code: #11161f;
+  --bg-highlight: #1a1f33;
+  --bg-topbar: rgba(13, 17, 23, 0.88);
+  --bg-backdrop: rgba(0, 0, 0, 0.65);
+  --bg-login-glow: rgba(124, 124, 245, 0.16);
+
+  --border: #262f3f;
+  --border-strong: #374256;
+
+  --text-primary: #f0f4f8;
+  --text-secondary: #a7b3c6;
+  --text-muted: #8492a6;
+
+  --brand: #7c7cf5;
+  --brand-hover: #6c6ce8;
+  --brand-solid: #6363e0;
+  --brand-solid-hover: #5353d4;
+  --brand-soft: rgba(124, 124, 245, 0.16);
+  --brand-ring: rgba(124, 124, 245, 0.35);
+
+  --success: #22c55e;
+  --success-text: #4ade80;
+  --success-soft: rgba(34, 197, 94, 0.14);
+
+  --warning: #f59e0b;
+  --warning-text: #fbbf24;
+  --warning-soft: rgba(245, 158, 11, 0.15);
+  --warning-border: rgba(245, 158, 11, 0.35);
+  --warning-banner-bg: rgba(245, 158, 11, 0.12);
+  --warning-banner-text: #fcd34d;
+
+  --orange: #fb923c;
+  --orange-text: #fdba74;
+  --orange-soft: rgba(251, 146, 60, 0.15);
+
+  --danger: #ef4444;
+  --danger-hover: #dc2626;
+  --danger-text: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.15);
+  --danger-border: rgba(239, 68, 68, 0.35);
+  --danger-banner-text: #fca5a5;
+
+  --info: #3b82f6;
+  --info-text: #60a5fa;
+  --info-soft: rgba(59, 130, 246, 0.15);
+  --info-border: rgba(59, 130, 246, 0.35);
+  --info-banner-text: #93c5fd;
+
+  --flapping-text: #a78bfa;
+  --flapping-soft: rgba(167, 139, 250, 0.16);
+
+  --maint: #94a3b8;
+  --maint-text: #cbd5e1;
+  --maint-soft: rgba(148, 163, 184, 0.16);
+
+  --unknown: #738096;
+  --unknown-soft: #1e2533;
+
+  --bar-none-a: #262f3f;
+  --bar-none-b: #1b222e;
+  --skeleton-a: #1e2533;
+  --skeleton-b: #283244;
+  --diff-add: rgba(34, 197, 94, 0.14);
+  --diff-del: rgba(239, 68, 68, 0.15);
+  --chart-grid: #232c3b;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
 }

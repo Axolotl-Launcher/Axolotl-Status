@@ -6,23 +6,18 @@
  * Status hues come in two sets: base colours for glyphs/bars (non-text, ≥3:1) and
  * darker *-text variants for words (≥4.5:1 on white and on their tinted chips).
  */
-.pub-frame {
-  min-height: 100vh;
-  background: #f6f6f7;
-  color: #161618;
-}
-
-.pub-container {
-  max-width: 718px;
-  margin: 0 auto;
-  padding: 32px 24px 48px;
-}
-
-.pub {
+.pub-frame,
+.pub,
+.sp-preview {
+  --pub-canvas: #f6f6f7;
+  --pub-card: #ffffff;
+  --pub-chip-bg: #fafafa;
   --pub-text: #161618;
   --pub-muted: #5f5f67;
   --pub-faint: #6f6f78;
+  --pub-strong: #3f3f46;
   --pub-border: #e4e4e7;
+  --pub-border-strong: #cacace;
   --pub-divider: #f0f0f2;
   --pub-empty: #f2f2f4;
   --pub-ok: #24c19a;
@@ -42,7 +37,76 @@
   --pub-maint-soft: #e6effe;
   --pub-unknown: #8e8e96;
   --pub-unknown-soft: #ededef;
+  --pub-btn-bg: #29292f;
+  --pub-btn-hover: #161618;
+  --pub-btn-text: #ffffff;
+  --pub-btn-sec-hover: #f7f7f8;
+  --pub-notice-bg: #fffbeb;
+  --pub-notice-border: #f3dfa8;
+  --pub-notice-text: #8a5a00;
+  --pub-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --pub-shadow-card: 0 8px 24px -6px rgba(16, 24, 40, 0.16);
+  --pub-shadow-pop: 0 12px 32px -8px rgba(16, 24, 40, 0.18);
+  --pub-ring: rgba(22, 22, 24, 0.12);
+}
 
+:root[data-theme='dark'] .pub-frame,
+:root[data-theme='dark'] .pub,
+:root[data-theme='dark'] .sp-preview {
+  --pub-canvas: #0f1115;
+  --pub-card: #181b21;
+  --pub-chip-bg: #20242c;
+  --pub-text: #f4f4f6;
+  --pub-muted: #a1a1aa;
+  --pub-faint: #878792;
+  --pub-strong: #d4d4d8;
+  --pub-border: #2a2e38;
+  --pub-border-strong: #3a3f4c;
+  --pub-divider: #232730;
+  --pub-empty: #242832;
+  --pub-ok: #24c19a;
+  --pub-ok-text: #34d399;
+  --pub-ok-soft: rgba(45, 212, 168, 0.14);
+  --pub-warn: #f59e0b;
+  --pub-warn-text: #fcd34d;
+  --pub-warn-soft: rgba(251, 191, 36, 0.14);
+  --pub-partial: #f97316;
+  --pub-partial-text: #fdba74;
+  --pub-partial-soft: rgba(251, 146, 60, 0.15);
+  --pub-down: #ef4444;
+  --pub-down-text: #fca5a5;
+  --pub-down-soft: rgba(248, 113, 113, 0.15);
+  --pub-maint: #3b82f6;
+  --pub-maint-text: #93c5fd;
+  --pub-maint-soft: rgba(96, 165, 250, 0.15);
+  --pub-unknown: #7e7e8a;
+  --pub-unknown-soft: #22252d;
+  --pub-btn-bg: #f4f4f6;
+  --pub-btn-hover: #ffffff;
+  --pub-btn-text: #161618;
+  --pub-btn-sec-hover: #222630;
+  --pub-notice-bg: rgba(251, 191, 36, 0.12);
+  --pub-notice-border: rgba(251, 191, 36, 0.32);
+  --pub-notice-text: #fcd34d;
+  --pub-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --pub-shadow-card: 0 10px 28px -6px rgba(0, 0, 0, 0.55);
+  --pub-shadow-pop: 0 16px 36px -8px rgba(0, 0, 0, 0.6);
+  --pub-ring: rgba(244, 244, 246, 0.2);
+}
+
+.pub-frame {
+  min-height: 100vh;
+  background: var(--pub-canvas);
+  color: var(--pub-text);
+}
+
+.pub-container {
+  max-width: 718px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+}
+
+.pub {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -73,7 +137,14 @@
 
 .pub-logo {
   border-radius: 7px;
-  box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06);
+  box-shadow: 0 0 0 1px var(--pub-border);
+}
+
+.pub-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 .pub-name {
@@ -88,22 +159,23 @@
 .pub-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 34px;
   padding: 0 12px;
-  border: 1px solid #161618;
+  border: 1px solid var(--pub-btn-hover);
   border-radius: 6px;
-  background: #29292f;
-  color: #fff;
+  background: var(--pub-btn-bg);
+  color: var(--pub-btn-text);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--dur) var(--ease);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 
 .pub-btn:hover:not(:disabled) {
-  background: #161618;
+  background: var(--pub-btn-hover);
 }
 
 .pub-btn:disabled {
@@ -112,13 +184,18 @@
 }
 
 .pub-btn-secondary {
-  border-color: #cacace;
-  background: #fff;
-  color: var(--pub-text, #161618);
+  border-color: var(--pub-border-strong);
+  background: var(--pub-card);
+  color: var(--pub-text);
 }
 
 .pub-btn-secondary:hover:not(:disabled) {
-  background: #f7f7f8;
+  background: var(--pub-btn-sec-hover);
+}
+
+.pub-btn-icon {
+  width: 34px;
+  padding: 0;
 }
 
 .pub-btn svg {
@@ -201,10 +278,10 @@
   align-items: flex-start;
   gap: 8px;
   padding: 10px 14px;
-  border: 1px solid #f3dfa8;
+  border: 1px solid var(--pub-notice-border);
   border-radius: 8px;
-  background: #fffbeb;
-  color: #8a5a00;
+  background: var(--pub-notice-bg);
+  color: var(--pub-notice-text);
   font-size: 13px;
 }
 
@@ -222,7 +299,7 @@
   overflow: hidden;
   border: 1px solid var(--banner);
   border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  box-shadow: var(--pub-shadow);
 }
 
 .pub-banner.pt-warn {
@@ -273,7 +350,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
-  background: #fff;
+  background: var(--pub-card);
 }
 
 .pub-banner-external {
@@ -295,8 +372,8 @@
 .pub-card {
   border: 1px solid var(--pub-border);
   border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  background: var(--pub-card);
+  box-shadow: var(--pub-shadow);
 }
 
 .pub-card-head {
@@ -417,7 +494,7 @@
   padding: 0 7px;
   border: 1px solid var(--pub-border);
   border-radius: 999px;
-  background: #fafafa;
+  background: var(--pub-chip-bg);
   color: var(--pub-muted);
   font-size: 12px;
   font-weight: 500;
@@ -472,8 +549,8 @@
   padding: 10px 12px;
   border: 1px solid var(--pub-border);
   border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 8px 24px -6px rgba(16, 24, 40, 0.16);
+  background: var(--pub-card);
+  box-shadow: var(--pub-shadow-card);
   pointer-events: none;
   animation: fade-in 120ms var(--ease);
 }
@@ -508,8 +585,8 @@
   border: 1px solid var(--pub-border);
   border-left: 3px solid var(--stage);
   border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  background: var(--pub-card);
+  box-shadow: var(--pub-shadow);
 }
 
 .pub-incident.pt-partial {
@@ -543,7 +620,7 @@
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, currentColor 12%, #fff);
+  background: color-mix(in srgb, currentColor 14%, var(--pub-card));
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
@@ -619,10 +696,10 @@
   gap: 10px;
   width: 340px;
   padding: 16px;
-  border: 1px solid var(--pub-border, #e4e4e7);
+  border: 1px solid var(--pub-border);
   border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 12px 32px -8px rgba(16, 24, 40, 0.18);
+  background: var(--pub-card);
+  box-shadow: var(--pub-shadow-pop);
   animation: fade-in 140ms var(--ease);
 }
 
@@ -631,13 +708,13 @@
 }
 
 .pub-subscribe-panel .muted {
-  color: #5f5f67;
+  color: var(--pub-muted);
   font-size: 13px;
 }
 
 .pub-subscribe-panel .input:focus {
-  border-color: #161618;
-  box-shadow: 0 0 0 3px rgba(22, 22, 24, 0.12);
+  border-color: var(--pub-text);
+  box-shadow: 0 0 0 3px var(--pub-ring);
 }
 
 /* ---------- Footer ---------- */
@@ -647,7 +724,7 @@
   align-items: center;
   gap: 4px;
   padding-top: 24px;
-  color: #6f6f78;
+  color: var(--pub-faint);
   font-size: 13px;
   text-align: center;
 }
@@ -665,7 +742,7 @@
 }
 
 .pub-powered b {
-  color: #3f3f46;
+  color: var(--pub-strong);
   font-weight: 600;
 }
 
@@ -677,11 +754,11 @@
   gap: 10px;
   margin-top: 48px;
   padding: 40px 28px;
-  border: 1px solid #e4e4e7;
+  border: 1px solid var(--pub-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--pub-card);
   text-align: center;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  box-shadow: var(--pub-shadow);
 }
 
 .pub-failure-icon {
@@ -690,9 +767,9 @@
   width: 44px;
   height: 44px;
   margin-bottom: 4px;
-  border: 1px dashed #8e8e96;
+  border: 1px dashed var(--pub-unknown);
   border-radius: 50%;
-  color: #5f5f67;
+  color: var(--pub-muted);
 }
 
 .pub-failure-icon svg {
@@ -702,14 +779,14 @@
 
 .pub-failure-icon.is-success {
   border: none;
-  background: #e2f8f1;
-  color: #24c19a;
+  background: var(--pub-ok-soft);
+  color: var(--pub-ok);
 }
 
 .pub-failure-icon.is-danger {
   border: none;
-  background: #fdeaea;
-  color: #ef4444;
+  background: var(--pub-down-soft);
+  color: var(--pub-down);
 }
 
 .pub-failure-title {
@@ -719,7 +796,7 @@
 
 .pub-failure-desc {
   max-width: 420px;
-  color: #5f5f67;
+  color: var(--pub-muted);
   font-size: 14px;
 }
 
@@ -728,9 +805,9 @@
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  border: 1px dashed #8e8e96;
+  border: 1px dashed var(--pub-unknown);
   border-radius: 999px;
-  color: #5f5f67;
+  color: var(--pub-muted);
   font-size: 12.5px;
 }
 

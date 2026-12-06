@@ -91,7 +91,7 @@
 }
 
 .settings-warn-text {
-  color: #b45309;
+  color: var(--warning-text);
   font-weight: 500;
 }
 
@@ -109,7 +109,7 @@
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fbfbfc;
+  background: var(--bg-code);
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
