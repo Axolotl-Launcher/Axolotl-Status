@@ -24,6 +24,8 @@ class UserProfile(models.Model):
         related_name="profile",
     )
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.VIEWER)
+    github_id = models.BigIntegerField(null=True, blank=True, unique=True)
+    github_login = models.CharField(max_length=100, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -15,7 +15,10 @@ from api.admin_views import (
 )
 from apps.accounts.views import (
     APITokenViewSet,
+    AuthProvidersView,
     CsrfView,
+    GitHubLoginCallbackView,
+    GitHubLoginStartView,
     LoginView,
     LogoutView,
     MeView,
@@ -55,6 +58,9 @@ router.register("admin/audit-logs", AuditLogViewSet, basename="audit-log")
 
 urlpatterns = [
     path("auth/csrf", CsrfView.as_view(), name="auth-csrf"),
+    path("auth/providers", AuthProvidersView.as_view(), name="auth-providers"),
+    path("auth/github/start", GitHubLoginStartView.as_view(), name="auth-github-start"),
+    path("auth/github/callback", GitHubLoginCallbackView.as_view(), name="auth-github-callback"),
     path("auth/login", LoginView.as_view(), name="auth-login"),
     path("auth/logout", LogoutView.as_view(), name="auth-logout"),
     path("auth/me", MeView.as_view(), name="auth-me"),
