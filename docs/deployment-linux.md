@@ -13,8 +13,7 @@
 OpenResty
   ├── /                    → 前端静态文件 frontend/dist（或 SSR 3001）
   ├── /api/public/v1/pages → /var/lib/axolotl-status/snapshots/<slug>.json（文件缺失时回源 API）
-  ├── /api/                → gunicorn 127.0.0.1:8000
-  └── /admin/              → gunicorn（Django 应急后台）
+  └── /api/                → gunicorn 127.0.0.1:8000
                                  │
 systemd                          ├── axolotl-web         (gunicorn)
                                  ├── axolotl-worker      (probe_worker)
@@ -219,7 +218,7 @@ sudo -u axolotl-status bash -c '
 '
 ```
 
-超级用户会自动获得 `admin` 角色。普通用户可在管理区创建，或先用 `/admin/` 应急入口。
+超级用户会自动获得 `admin` 角色。普通用户可在前端管理区的设置页面创建。
 
 ## 8. systemd
 
@@ -377,7 +376,6 @@ ps -eo user,comm | grep -i nginx | head -1
 
 注意：
 
-- `/admin/` 已代理给 Django；如果前端路由也使用 `/admin`，二者冲突，需改名其一。
 - 公开状态页由 nginx 直接读 `snapshots/<slug>.json`，文件缺失时回源 API（DB 快照，标记 stale）。
 - 证书续期后重载 nginx：`/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` 写入 `nginx -s reload`。
 
@@ -476,7 +474,6 @@ EOF
 - [ ] `DJANGO_SECRET_KEY` 与 `AXOLOTL_SECRET_KEY` 不同，已离线备份
 - [ ] 仅 80/443 对外，8000/3001 绑定 127.0.0.1
 - [ ] 正式证书 + HSTS；HTTP 全量跳转 HTTPS
-- [ ] `/admin/` 仅内部可达或加 IP 白名单（可选）
 - [ ] PostgreSQL 仅监听 127.0.0.1，`pg_hba` 使用 scram
 - [ ] 备份可恢复演练：`pg_restore` 到临时库验证
 - [ ] 前端构建产物不包含源码映射或测试配置
