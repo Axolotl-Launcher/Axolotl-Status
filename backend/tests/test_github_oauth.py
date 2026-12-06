@@ -125,3 +125,38 @@ def test_github_oauth_rejects_non_org_member():
         assert cb.status_code == 302
         assert cb["Location"] == "/login?oauth_error=org_required"
         assert not User.objects.filter(username="outsider").exists()
+
+
+@pytest.mark.django_db
+def test_existing_user_self_link_and_unlink_github():
+    user = User.objects.create_user(username="alice", password="VeryStrongPassword123!")
+    client = APIClient()
+    client.force_login(user)
+
+    with override_settings(AXOLOTL=_oauth_settings(["Axolotl-Org"])):
+        start = client.get("/api/v1/auth/github/link")
+        assert start.status_code == 302
+        state = parse_qs(urlparse(start["Location"]).query)["state"][0]
+
+        with (
+            patch("apps.accounts.views.exchange_code_for_token", return_value="gho_tok"),
+            patch(
+                "apps.accounts.views.fetch_github_user",
+                return_value={"id": 777888, "login": "alice-gh", "email": "alice@example.test"},
+            ),
+            patch("apps.accounts.views.find_active_org_membership", return_value="Axolotl-Org"),
+        ):
+            cb = client.get(f"/api/v1/auth/github/callback?code=xyz&state={state}")
+
+        assert cb.status_code == 302
+        assert cb["Location"] == "/app/settings?github_linked=1"
+
+        me = client.get("/api/v1/auth/me")
+        assert me.json()["github_login"] == "alice-gh"
+        assert me.json()["has_usable_password"] is True
+
+        unlinked = client.delete("/api/v1/auth/github/link")
+        assert unlinked.status_code == 200
+        assert unlinked.json()["github_login"] == ""
+        profile = UserProfile.objects.get(user=user)
+        assert profile.github_id is None

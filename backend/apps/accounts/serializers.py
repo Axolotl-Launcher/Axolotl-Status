@@ -11,10 +11,21 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
+    github_login = serializers.SerializerMethodField()
+    has_usable_password = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ("id", "username", "email", "is_active", "role", "permissions")
+        fields = (
+            "id",
+            "username",
+            "email",
+            "is_active",
+            "role",
+            "permissions",
+            "github_login",
+            "has_usable_password",
+        )
         read_only_fields = fields
 
     def get_role(self, obj) -> str:
@@ -22,6 +33,13 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_permissions(self, obj) -> list[str]:
         return permissions_for_role(role_of(obj))
+
+    def get_github_login(self, obj) -> str:
+        profile = getattr(obj, "profile", None)
+        return profile.github_login if profile else ""
+
+    def get_has_usable_password(self, obj) -> bool:
+        return obj.has_usable_password()
 
 
 class LoginSerializer(serializers.Serializer):

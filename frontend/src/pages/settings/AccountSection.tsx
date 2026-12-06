@@ -1,11 +1,34 @@
-import { useState, type FormEvent } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link2, Unlink } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { api, ApiError, errorMessage, refreshCsrf } from '../../api/client'
+import type { User } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { Button } from '../../components/Button'
+import { ConfirmDialog } from '../../components/Dialog'
 import { Field } from '../../components/Field'
+import { Pill } from '../../components/StatusPill'
 import { useToast } from '../../components/Toast'
 import { ROLE_LABEL } from '../../lib/status'
 import { SectionCard } from './shared'
+
+interface AuthProviders {
+  github: {
+    enabled: boolean
+    orgs: string[]
+  }
+}
+
+const GITHUB_LINK_ERROR: Record<string, string> = {
+  access_denied: '已取消 GitHub 授权。',
+  invalid_state: '绑定状态已过期或校验失败，请重试。',
+  org_required: '你的 GitHub 账号不属于允许接入的 Organization 成员。',
+  already_linked: '该 GitHub 账号已绑定到其他用户，无法重复绑定。',
+  not_configured: '服务端尚未配置 GitHub OAuth。',
+  exchange_failed: 'GitHub 授权凭证交换失败，请稍后重试。',
+  github_error: '无法连接 GitHub 验证身份，请稍后重试。',
+}
 
 export function AccountSection() {
   const { user } = useAuth()
@@ -34,8 +57,117 @@ export function AccountSection() {
           </dl>
         </div>
       </SectionCard>
-      <PasswordCard />
+      <GitHubLinkCard user={user} />
+      {user.has_usable_password !== false && <PasswordCard />}
     </div>
+  )
+}
+
+function GitHubLinkCard({ user }: { user: User }) {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const [linkError, setLinkError] = useState<string | null>(null)
+  const [unlinking, setUnlinking] = useState(false)
+
+  const providers = useQuery({
+    queryKey: ['auth', 'providers'],
+    queryFn: ({ signal }) => api<AuthProviders>('/api/v1/auth/providers', { anonymous: true, signal }),
+    staleTime: 60_000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    const linked = params.get('github_linked')
+    const err = params.get('github_error')
+    if (!linked && !err) return
+    if (linked) {
+      toast.success('已成功绑定 GitHub 账号')
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+    } else if (err) {
+      setLinkError(GITHUB_LINK_ERROR[err] ?? 'GitHub 账号绑定失败，请重试。')
+    }
+    const next = new URLSearchParams(params)
+    next.delete('github_linked')
+    next.delete('github_error')
+    setParams(next, { replace: true })
+  }, [params, setParams, toast, queryClient])
+
+  const github = providers.data?.github
+  const linkedLogin = user.github_login || ''
+  if (!github?.enabled && !linkedLogin) return null
+
+  const canUnlink = user.has_usable_password !== false
+
+  const confirmUnlink = async () => {
+    const updated = await api<User>('/api/v1/auth/github/link', { method: 'DELETE' })
+    queryClient.setQueryData(['auth', 'me'], updated)
+    setLinkError(null)
+    toast.success('已解除 GitHub 账号绑定')
+  }
+
+  return (
+    <>
+      <SectionCard
+        title="GitHub 登录"
+        description={
+          github?.orgs.length
+            ? `绑定后可直接使用 GitHub 登录（需为 ${github.orgs.join(' / ')} 组织成员）。`
+            : '绑定后可直接使用 GitHub 账号免密登录。'
+        }
+      >
+        <div className="card-body stack">
+          {linkError && (
+            <div className="form-error" role="alert">
+              {linkError}
+            </div>
+          )}
+          <div className="row row-between row-wrap" style={{ gap: 12 }}>
+            <div className="row" style={{ gap: 10 }}>
+              {linkedLogin ? (
+                <>
+                  <Pill tone="success" dot>
+                    已绑定
+                  </Pill>
+                  <span className="mono">@{linkedLogin}</span>
+                </>
+              ) : (
+                <span className="muted">当前账号尚未绑定 GitHub</span>
+              )}
+            </div>
+            <div className="row">
+              {linkedLogin ? (
+                <Button
+                  icon={<Unlink />}
+                  disabled={!canUnlink}
+                  title={canUnlink ? '解除绑定' : '当前账号未设置本地密码，无法解除 GitHub 绑定'}
+                  onClick={() => setUnlinking(true)}
+                >
+                  解除绑定
+                </Button>
+              ) : (
+                <a className="btn btn-primary" href="/api/v1/auth/github/link" style={{ textDecoration: 'none' }}>
+                  <Link2 aria-hidden />
+                  绑定 GitHub 账号
+                </a>
+              )}
+            </div>
+          </div>
+          {linkedLogin && !canUnlink && (
+            <div className="field-hint">此账号通过 GitHub 创建且未设置本地密码，暂不支持解除绑定。</div>
+          )}
+        </div>
+      </SectionCard>
+      <ConfirmDialog
+        open={unlinking}
+        onClose={() => setUnlinking(false)}
+        onConfirm={confirmUnlink}
+        title="解除 GitHub 绑定？"
+        description={`解绑后将无法再通过 @${linkedLogin} 登录此账号，仍可使用用户名与密码登录。`}
+        confirmLabel="解除绑定"
+        danger
+      />
+    </>
   )
 }
 

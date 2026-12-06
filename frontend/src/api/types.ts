@@ -7,7 +7,10 @@ import type { components } from './schema'
 
 type S = components['schemas']
 
-export type User = S['User']
+export type User = S['User'] & {
+  github_login?: string
+  has_usable_password?: boolean
+}
 export type APIToken = S['APIToken']
 export type APITokenIssued = S['APITokenIssued']
 export type Tag = S['Tag']

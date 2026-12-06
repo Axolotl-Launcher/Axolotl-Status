@@ -13,7 +13,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.authentication import SessionAuthentication
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -30,7 +30,7 @@ from .github_oauth import (
     get_or_provision_github_user,
     safe_next_url,
 )
-from .models import APIToken, AuditLog
+from .models import APIToken, AuditLog, UserProfile
 from .serializers import (
     APITokenCreateSerializer,
     APITokenIssuedSerializer,
@@ -148,10 +148,27 @@ def _login_error_redirect(code: str):
     return redirect(f"/login?{urlencode({'oauth_error': code})}")
 
 
+def _link_error_redirect(code: str):
+    return redirect(f"/app/settings?{urlencode({'github_error': code})}")
+
+
 def _github_redirect_uri(request, configured: str) -> str:
     if configured:
         return configured
     return request.build_absolute_uri(reverse("auth-github-callback"))
+
+
+def _github_authorize_redirect(request, cfg, state: str):
+    scope = "read:org user:email" if cfg.allowed_orgs else "read:user user:email"
+    params = urlencode(
+        {
+            "client_id": cfg.client_id,
+            "redirect_uri": _github_redirect_uri(request, cfg.redirect_uri),
+            "scope": scope,
+            "state": state,
+        }
+    )
+    return redirect(f"{GITHUB_AUTHORIZE_URL}?{params}")
 
 
 class AuthProvidersView(APIView):
@@ -186,34 +203,70 @@ class GitHubLoginStartView(APIView):
         state = secrets.token_urlsafe(32)
         next_url = safe_next_url(request.query_params.get("next"))
         request.session["github_oauth_state"] = state
+        request.session["github_oauth_mode"] = "login"
         request.session["github_oauth_next"] = next_url
+        request.session.pop("github_oauth_user_id", None)
+        return _github_authorize_redirect(request, cfg, state)
 
-        scope = "read:org user:email" if cfg.allowed_orgs else "read:user user:email"
-        params = urlencode(
-            {
-                "client_id": cfg.client_id,
-                "redirect_uri": _github_redirect_uri(request, cfg.redirect_uri),
-                "scope": scope,
-                "state": state,
-            }
+
+class GitHubLinkView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={302: None})
+    def get(self, request):
+        cfg = get_github_oauth_config()
+        if not cfg.enabled:
+            return _link_error_redirect("not_configured")
+
+        state = secrets.token_urlsafe(32)
+        request.session["github_oauth_state"] = state
+        request.session["github_oauth_mode"] = "link"
+        request.session["github_oauth_user_id"] = request.user.id
+        request.session["github_oauth_next"] = "/app/settings"
+        return _github_authorize_redirect(request, cfg, state)
+
+    @extend_schema(responses=UserSerializer)
+    def delete(self, request):
+        user = request.user
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        if profile.github_id is None:
+            return Response(UserSerializer(user).data)
+        if not user.has_usable_password():
+            raise ValidationError(
+                {"detail": ["Cannot unlink GitHub because this account has no local password."]}
+            )
+        old_login = profile.github_login
+        profile.github_id = None
+        profile.github_login = ""
+        profile.save(update_fields=["github_id", "github_login"])
+        AuditLog.objects.create(
+            actor=user,
+            action="auth.github.unlinked",
+            target_type="user",
+            target_id=str(user.id),
+            detail={"github_login": old_login},
         )
-        return redirect(f"{GITHUB_AUTHORIZE_URL}?{params}")
+        return Response(UserSerializer(user).data)
 
 
 class GitHubLoginCallbackView(APIView):
-    authentication_classes = []
+    authentication_classes = [SessionAuthentication]
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
 
     @extend_schema(responses={302: None})
     def get(self, request):
+        mode = request.session.pop("github_oauth_mode", "login")
+        link_user_id = request.session.pop("github_oauth_user_id", None)
+        err_redirect = _link_error_redirect if mode == "link" else _login_error_redirect
+
         cfg = get_github_oauth_config()
         if not cfg.enabled:
-            return _login_error_redirect("not_configured")
+            return err_redirect("not_configured")
 
         if request.query_params.get("error"):
-            return _login_error_redirect("access_denied")
+            return err_redirect("access_denied")
 
         expected_state = request.session.pop("github_oauth_state", None)
         next_url = safe_next_url(request.session.pop("github_oauth_next", None))
@@ -224,7 +277,12 @@ class GitHubLoginCallbackView(APIView):
             or not code
             or not secrets.compare_digest(str(expected_state), str(received_state))
         ):
-            return _login_error_redirect("invalid_state")
+            return err_redirect("invalid_state")
+
+        if mode == "link" and (
+            not request.user.is_authenticated or request.user.id != link_user_id
+        ):
+            return err_redirect("invalid_state")
 
         try:
             access_token = exchange_code_for_token(
@@ -238,17 +296,42 @@ class GitHubLoginCallbackView(APIView):
             if cfg.allowed_orgs:
                 matched_org = find_active_org_membership(access_token, cfg.allowed_orgs)
                 if matched_org is None:
-                    return _login_error_redirect("org_required")
+                    return err_redirect("org_required")
             email = str(gh_user.get("email") or "").strip() or fetch_github_primary_email(
                 access_token
             )
         except GitHubOAuthError as exc:
             logger.warning("GitHub OAuth failed (%s): %s", exc.code, exc)
-            return _login_error_redirect(exc.code)
+            return err_redirect(exc.code)
+
+        gh_id = int(gh_user["id"])
+        gh_login = str(gh_user["login"])
+
+        if mode == "link":
+            existing = (
+                UserProfile.objects.filter(github_id=gh_id).exclude(user=request.user).first()
+            )
+            if existing is not None:
+                return _link_error_redirect("already_linked")
+            profile, _ = UserProfile.objects.get_or_create(user=request.user)
+            profile.github_id = gh_id
+            profile.github_login = gh_login
+            profile.save(update_fields=["github_id", "github_login"])
+            if email and not request.user.email:
+                request.user.email = email
+                request.user.save(update_fields=["email"])
+            AuditLog.objects.create(
+                actor=request.user,
+                action="auth.github.linked",
+                target_type="user",
+                target_id=str(request.user.id),
+                detail={"github_login": gh_login, "org": matched_org or ""},
+            )
+            return redirect("/app/settings?github_linked=1")
 
         user, created = get_or_provision_github_user(
-            github_id=int(gh_user["id"]),
-            github_login=str(gh_user["login"]),
+            github_id=gh_id,
+            github_login=gh_login,
             email=email,
             default_role=cfg.default_role,
         )
@@ -262,6 +345,6 @@ class GitHubLoginCallbackView(APIView):
             action="auth.github.provisioned" if created else "auth.github.login",
             target_type="user",
             target_id=str(user.id),
-            detail={"github_login": str(gh_user["login"]), "org": matched_org or ""},
+            detail={"github_login": gh_login, "org": matched_org or ""},
         )
         return redirect(next_url)
