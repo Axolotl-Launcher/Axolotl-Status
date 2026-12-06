@@ -6,6 +6,7 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,7 +14,10 @@ from rest_framework.views import APIView
 from apps.accounts.models import AuditLog, UserProfile
 from apps.accounts.permissions import AdminPermission
 from apps.heartbeats.models import CleanupLog, RetentionConfig
+from apps.notifications.models import SMTPConfig
+from apps.probes.crypto import encrypt
 from apps.probes.models import WorkerHeartbeat
+from engine.mail import send_email
 from engine.retention import run_cleanup
 
 from .admin_serializers import (
@@ -24,6 +28,9 @@ from .admin_serializers import (
     CleanupLogSerializer,
     RetentionConfigSerializer,
     RetentionConfigUpdateSerializer,
+    SMTPConfigSerializer,
+    SMTPConfigUpdateSerializer,
+    SMTPTestSerializer,
 )
 
 User = get_user_model()
@@ -59,6 +66,72 @@ class AdminSettingsView(APIView):
         config.save()
         _audit(request.user, "settings.retention.updated", detail=serializer.validated_data)
         return Response(RetentionConfigSerializer(config).data)
+
+
+class AdminSMTPView(APIView):
+    permission_classes = [IsAuthenticated, AdminPermission]
+
+    @extend_schema(responses=SMTPConfigSerializer)
+    def get(self, request):
+        return Response(SMTPConfigSerializer(SMTPConfig.load()).data)
+
+    @extend_schema(request=SMTPConfigUpdateSerializer, responses=SMTPConfigSerializer)
+    def patch(self, request):
+        serializer = SMTPConfigUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        config = SMTPConfig.load()
+
+        effective_enabled = data.get("enabled", config.enabled)
+        effective_host = (data["host"] if "host" in data else config.host).strip()
+        if effective_enabled and not effective_host:
+            raise ValidationError({"host": ["SMTP host is required when SMTP is enabled."]})
+
+        for field in ("enabled", "host", "port", "username", "security", "from_email", "timeout"):
+            if field in data:
+                val = data[field].strip() if isinstance(data[field], str) else data[field]
+                setattr(config, field, val)
+
+        password_changed = False
+        if data.get("clear_password"):
+            config.password_ciphertext = ""
+            password_changed = True
+        elif data.get("password"):
+            config.password_ciphertext = encrypt(data["password"])
+            password_changed = True
+
+        config.save()
+        audit_detail = {k: v for k, v in data.items() if k not in {"password", "clear_password"}}
+        if password_changed:
+            audit_detail["password_updated"] = True
+        _audit(request.user, "settings.smtp.updated", detail=audit_detail)
+        return Response(SMTPConfigSerializer(config).data)
+
+
+class AdminSMTPTestView(APIView):
+    permission_classes = [IsAuthenticated, AdminPermission]
+
+    @extend_schema(request=SMTPTestSerializer, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request):
+        serializer = SMTPTestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        recipients = serializer.validated_data["to"]
+        try:
+            send_email(
+                subject="Axolotl Status SMTP Test",
+                message=(
+                    "This is a test email from Axolotl Status.\n"
+                    "If you received this message, your SMTP settings are working."
+                ),
+                recipients=recipients,
+            )
+        except Exception as exc:
+            return Response(
+                {"error": {"code": "smtp_error", "message": f"Failed to send email: {exc}"}},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        _audit(request.user, "settings.smtp.tested", detail={"to": recipients})
+        return Response({"ok": True, "to": recipients})
 
 
 class CleanupRunView(APIView):

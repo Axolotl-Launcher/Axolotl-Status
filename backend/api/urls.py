@@ -5,6 +5,8 @@ from rest_framework.routers import DefaultRouter
 
 from api.admin_views import (
     AdminSettingsView,
+    AdminSMTPTestView,
+    AdminSMTPView,
     AdminUserViewSet,
     AuditLogViewSet,
     CleanupLogsView,
@@ -58,6 +60,8 @@ urlpatterns = [
     path("auth/me", MeView.as_view(), name="auth-me"),
     path("auth/password", PasswordChangeView.as_view(), name="auth-password"),
     path("admin/settings", AdminSettingsView.as_view(), name="admin-settings"),
+    path("admin/smtp", AdminSMTPView.as_view(), name="admin-smtp"),
+    path("admin/smtp/test", AdminSMTPTestView.as_view(), name="admin-smtp-test"),
     path("admin/cleanup/run", CleanupRunView.as_view(), name="admin-cleanup-run"),
     path("admin/cleanup/logs", CleanupLogsView.as_view(), name="admin-cleanup-logs"),
     path("admin/worker", WorkerStatusView.as_view(), name="admin-worker"),

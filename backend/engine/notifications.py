@@ -8,12 +8,11 @@ import time
 from datetime import timedelta
 
 import httpx
-from django.conf import settings
-from django.core.mail import send_mail
 from django.db.models import F
 from django.utils import timezone
 
 from apps.notifications.models import ChannelProbe, Outbox
+from engine.mail import parse_email_recipients, send_email
 
 logger = logging.getLogger(__name__)
 
@@ -89,23 +88,22 @@ def enqueue_recipient_email(
 
 def _deliver(item: Outbox) -> None:
     if item.channel is None:
-        send_mail(
-            item.payload.get("subject", "Status update"),
-            item.payload.get("message", json.dumps(item.payload, default=str)),
-            settings.DEFAULT_FROM_EMAIL,
-            [item.recipient],
-            fail_silently=False,
+        send_email(
+            subject=item.payload.get("subject", "Status update"),
+            message=item.payload.get("message", json.dumps(item.payload, default=str)),
+            recipients=[item.recipient],
         )
         return
 
     channel = item.channel
     if channel.type == "email":
-        send_mail(
-            item.payload.get("subject", "Probe notification"),
-            item.payload.get("message", json.dumps(item.payload, default=str)),
-            settings.DEFAULT_FROM_EMAIL,
-            [channel.target],
-            fail_silently=False,
+        recipients = parse_email_recipients(channel.target)
+        if not recipients:
+            raise ValueError("Email channel has no valid recipients.")
+        send_email(
+            subject=item.payload.get("subject", "Probe notification"),
+            message=item.payload.get("message", json.dumps(item.payload, default=str)),
+            recipients=recipients,
         )
         return
 

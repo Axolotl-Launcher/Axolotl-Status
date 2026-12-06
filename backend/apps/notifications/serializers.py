@@ -1,8 +1,14 @@
 """Notification channel and outbox serializers."""
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import EmailValidator
 from rest_framework import serializers
 
+from engine.mail import parse_email_recipients
+
 from .models import Channel, ChannelProbe, Outbox
+
+_validate_email = EmailValidator()
 
 
 class ChannelSerializer(serializers.ModelSerializer):
@@ -25,6 +31,27 @@ class ChannelSerializer(serializers.ModelSerializer):
 
     def get_has_secret(self, obj) -> bool:
         return bool(obj.secret)
+
+    def validate(self, attrs):
+        channel_type = attrs.get("type", getattr(self.instance, "type", None))
+        if channel_type == Channel.Type.EMAIL and "target" in attrs:
+            recipients = parse_email_recipients(attrs["target"])
+            if not recipients:
+                raise serializers.ValidationError(
+                    {"target": ["At least one email address is required."]}
+                )
+            invalid = []
+            for addr in recipients:
+                try:
+                    _validate_email(addr)
+                except DjangoValidationError:
+                    invalid.append(addr)
+            if invalid:
+                raise serializers.ValidationError(
+                    {"target": [f"Invalid email address(es): {', '.join(invalid)}"]}
+                )
+            attrs["target"] = ", ".join(recipients)
+        return attrs
 
 
 class ChannelProbeSerializer(serializers.ModelSerializer):

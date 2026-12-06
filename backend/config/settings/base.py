@@ -194,9 +194,10 @@ AXOLOTL = {
     "PUBLIC_BASE_URL": env("PUBLIC_BASE_URL", "http://localhost:8000"),
 }
 
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "status@localhost")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL") or "status@localhost"
 
-EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_BACKEND = env("EMAIL_BACKEND") or "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = env("EMAIL_HOST") or "localhost"
 EMAIL_PORT = env_int("EMAIL_PORT", 25)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")

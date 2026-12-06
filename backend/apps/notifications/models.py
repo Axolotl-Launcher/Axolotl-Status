@@ -12,7 +12,7 @@ class Channel(models.Model):
 
     name = models.CharField(max_length=128)
     type = models.CharField(max_length=16, choices=Type.choices)
-    target = models.CharField(max_length=255)
+    target = models.CharField(max_length=2000)
     secret = models.CharField(max_length=128, blank=True, default="")
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -89,3 +89,33 @@ class Outbox(models.Model):
 
     def __str__(self) -> str:
         return f"{self.event_type} ({self.status})"
+
+
+class SMTPConfig(models.Model):
+    """Singleton SMTP delivery configuration managed from the admin UI."""
+
+    class Security(models.TextChoices):
+        STARTTLS = "starttls", "STARTTLS"
+        SSL = "ssl", "SSL/TLS"
+        NONE = "none", "None"
+
+    enabled = models.BooleanField(default=False)
+    host = models.CharField(max_length=255, blank=True, default="")
+    port = models.PositiveIntegerField(default=587)
+    username = models.CharField(max_length=255, blank=True, default="")
+    password_ciphertext = models.TextField(blank=True, default="")
+    security = models.CharField(max_length=16, choices=Security.choices, default=Security.STARTTLS)
+    from_email = models.CharField(max_length=255, blank=True, default="")
+    timeout = models.PositiveIntegerField(default=10)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "notifications_smtp_config"
+
+    def __str__(self) -> str:
+        return f"SMTP ({self.host or 'disabled'})"
+
+    @classmethod
+    def load(cls) -> "SMTPConfig":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

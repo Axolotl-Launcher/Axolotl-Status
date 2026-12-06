@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
-from django.core.mail import send_mail
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -23,6 +22,7 @@ from rest_framework.views import APIView
 
 from api.errors import InvalidState
 from apps.accounts.permissions import EditorPermission, ViewerPermission
+from engine.mail import send_email
 from engine.statuspage import (
     build_page_payload,
     daily_bars,
@@ -274,12 +274,10 @@ class PublicSubscribeView(APIView):
             base = settings.AXOLOTL["PUBLIC_BASE_URL"].rstrip("/")
             link = f"{base}/api/public/v1/subscriptions/confirm/{token}"
             try:
-                send_mail(
-                    f"Confirm your subscription to {page.name}",
-                    f"Open this link to confirm your subscription:\n\n{link}\n",
-                    settings.DEFAULT_FROM_EMAIL,
-                    [email],
-                    fail_silently=False,
+                send_email(
+                    subject=f"Confirm your subscription to {page.name}",
+                    message=f"Open this link to confirm your subscription:\n\n{link}\n",
+                    recipients=[email],
                 )
             except Exception:
                 logger.exception("Failed to send confirmation email to %s", email)

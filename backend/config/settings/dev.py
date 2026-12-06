@@ -19,4 +19,5 @@ AXOLOTL["SECRET_KEY"] = (  # noqa: F405
     or base64.urlsafe_b64encode(hashlib.sha256(b"axolotl-dev-only-secret").digest()).decode()
 )
 
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+if not env("EMAIL_BACKEND") and not env("EMAIL_HOST"):
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
